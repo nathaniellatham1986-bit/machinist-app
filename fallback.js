@@ -468,9 +468,10 @@ export function genericQuote({ baseline, mode, kind, sub = 'hss', coat = 'uncoat
   const ALT = { hss: [['cobalt', 'No plain HSS row printed; HSS-Co (cobalt) row used']], cobalt: [['hss', 'No cobalt row printed; plain HSS row used']],
     carbide: [['cobalt', 'No carbide row printed; cobalt row used (slower than carbide)'], ['hss', 'No carbide row printed; HSS row used (slower than carbide)']] };
   if (mode === 'mill' || mode === 'drill') for (const [alt, note] of ALT[useSub] || []) { if (hit) break; hit = genericCell(baseline, { ...q, subs: [alt] }, mat); if (hit) subNote = note; }
-  // HSS <-> cobalt (materials with sibFirst, whose ISO group is a different class): the sibling's row printed for this material beats this substrate's whole-ISO-group number (D2 cobalt was a low-alloy-steel row at 3x the D2 speed).
+  // Cobalt -> plain HSS (never faster): when no cobalt row is printed for the material, the HSS row printed for it beats a cobalt row from the whole ISO group
+  // (Inconel cobalt was a titanium row, 1045 cobalt a <0.25%C row, gray-iron cobalt a malleable-iron row). D2 (sibFirst) also swaps HSS -> cobalt.
   const SIB = { hss: ['cobalt', 'No plain HSS row printed for this material; HSS-Co (cobalt) row for it used'], cobalt: ['hss', 'No cobalt row printed for this material; plain HSS row for it used'] };
-  if (hit?.group && mat?.sibFirst && (mode === 'mill' || mode === 'drill') && SIB[useSub]) { const sib = genericCell(baseline, { ...q, subs: [SIB[useSub][0]] }, mat); if (sib && !sib.group) { hit = sib; subNote = SIB[useSub][1]; } }
+  if (hit?.group && mat && (mode === 'mill' || mode === 'drill') && (useSub === 'cobalt' || (mat.sibFirst && SIB[useSub]))) { const sib = genericCell(baseline, { ...q, subs: [SIB[useSub][0]] }, mat); if (sib && !sib.group) { hit = sib; subNote = SIB[useSub][1]; } }
   if (!hit) return null;
   const c = hit.c;
   let fpt = mode === 'tap' ? (pitch ?? null) : c.feed, at = c.at, colNote = '';
