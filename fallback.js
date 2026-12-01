@@ -268,7 +268,11 @@ const rowBand = s => { const b = hardnessBand(s); if (b) return b; const m = Str
 // (materials.json "near", minus "nearBad", printed hardness overlapping) stands in, labeled. Beats the whole-ISO-group number.
 const NEAR_TIER = 6;
 const nearTier = (m, c) => { if (!m?.near) return null; const s = rowBits(c), band = rowBand(s);
-  if (!new RegExp(m.near, 'i').test(s) || (m.nearBad && new RegExp(m.nearBad, 'i').test(s))) return null;
+  if (!new RegExp(m.near, 'i').test(s)) return null;
+  if (m.nearBad && new RegExp(m.nearBad, 'i').test(s)) {
+    // Dormer p.7 P4.1: "Tool steel (special alloy steel for tools, dies and molds), annealed < 26 HRC". nearBad would refuse it for "molds" and "HRC", but that row is the annealed tool-steel class D2 belongs to (ME, Dec 1).
+    if (/\bH13\b|\bP20\b|hot.?work|harden/i.test(s) || !(/^d2-ann/.test(m.id) && /tool steel/i.test(s) && /annealed/i.test(s))) return null;
+  }
   return m.hb && band && !(band[0] <= m.hb[1] && band[1] >= m.hb[0]) ? null : NEAR_TIER; };
 export function matTier(m, c) { const t = matTier0(m, c); return t != null ? t : nearTier(m, c); }
 function matTier0(m, c) {
@@ -341,7 +345,9 @@ export function noteBaseline(t) {
     if (sSpan) extra.sfmHi = Math.round(sSpan[1]); if (fSpan) extra.fRange = fSpan.map(x => +x.toFixed(5));
     if (t.mode === 'turn') extra.op = SUPERHARD.test(`${t.series ?? ''} ${t.type ?? ''} ${t.grade ?? ''} ${c.grade ?? ''} ${c.label ?? ''}`) ? 'Superhard' : turnOpOf(t, c);
     // Same ISO group. Plastics (app group O) also take rows that name them under another group (ISCAR files "fiber plastics" under N).
-    const mats = MATS.map(m => [m.id, m.iso === c.iso ? matTier(m, c) : m.iso === 'O' && matchMat(m, c) === 'named' ? matTier(m, c) : null]).filter(([, k]) => k != null);
+    // Dormer WMG code-only rows (label "WMG P3.2" etc.): p.7 class text is for the known Dormer-tool path only. Do not build per-material generic cells from them, so the generic pick does not follow one maker (ME, Dec 1).
+    const dormerWmg = !!c.wmgKnownPath;
+    const mats = dormerWmg ? [] : MATS.map(m => [m.id, m.iso === c.iso ? matTier(m, c) : m.iso === 'O' && matchMat(m, c) === 'named' ? matTier(m, c) : null]).filter(([, k]) => k != null);
     const rowId = `${cite.brand}|${cite.series}|${c.label || ''}|${c.iso}|${sfm}`;
     const put = cell => { consider(cell, rowId); for (const [mat, tier] of mats) consider({ ...cell, mat, tier }, rowId); };
     if (tap) { put({ mode: t.mode, kind, sub, coat, iso: c.iso, dia: 0.5, sfm, feed: null, feedKind: 'pitch', at: 0.5, ...extra, ...cite }); continue; }
@@ -435,9 +441,13 @@ const COATED = c => !!c && c !== 'uncoated' && c !== 'unspecified';
 const coatPen = (cell, want) => cell === want ? 0 : cell === 'unspecified' ? 1 : want === 'uncoated' || cell === 'uncoated' ? 5 : 3;
 export function genericCell(base, q, mat) {
   const ok = c => c.mode === q.mode && c.kind === q.kind && c.feedKind === q.feedKind && q.subs.includes(c.sub || 'unspecified') && (q.mode !== 'turn' || c.op === 'Turn');
-  const diaPen = c => q.mode !== 'drill' ? Math.abs(c.dia - q.d) : c.dia <= q.d * 1.01 + 1e-9 ? q.d - c.dia : 2 + c.dia - q.d; // drills: nearest size at or below
+  const printed = c => c.at || c.dia;
+  const diaPen = c => q.mode !== 'drill' ? Math.abs(printed(c) - q.d) : c.dia <= q.d * 1.01 + 1e-9 ? q.d - c.dia : 2 + c.dia - q.d; // drills: nearest size at or below
+  // Mills: a printed column more than about 2× the tool stays out (same 2× cap used when the cell is built). YG-1 E2F64 p.5 starts at 3/4 in; its .0025 slotting load is not a 1/8 in number (ME, Dec 1).
+  const diaOk = c => q.mode !== 'mill' || !(printed(c) > 0) || !(q.d > 0) || Math.max(printed(c), q.d) / Math.min(printed(c), q.d) <= 2 + 1e-9;
   const score = c => diaPen(c) + coatPen(c.coat, q.coat) + q.subs.indexOf(c.sub || 'unspecified') * 10;
-  const best = list => list.reduce((b, c) => { const s = score(c); return !b || s < b.s - 1e-9 || (Math.abs(s - b.s) < 1e-9 && c.sfm < b.c.sfm) ? { c, s } : b; }, null);
+  const pick = (b, c) => { const s = score(c); return !b || s < b.s - 1e-9 || (Math.abs(s - b.s) < 1e-9 && c.sfm < b.c.sfm) ? { c, s } : b; };
+  const best = list => list.filter(diaOk).reduce(pick, null) || list.reduce(pick, null); // prefer a column within ~2x; keep the only printed row if every column is farther (D2 Hertel is a 1/2 in cell)
   const cells = base?.cells || [];
   if (mat) { const mine = cells.filter(c => c.mat === mat.id && ok(c)), hit = best(mine.filter(c => (c.tier ?? 0) < NEAR_TIER)) || best(mine); if (hit) return { c: hit.c, group: false }; }
   const hbOk = c => !mat?.hb || !c.hb || (c.hb[0] <= mat.hb[1] && c.hb[1] >= mat.hb[0]);
