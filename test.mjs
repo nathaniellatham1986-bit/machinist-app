@@ -1162,3 +1162,8 @@ console.log('estimate tests ok');
   assert.match(sm, /\$\('kind'\)\.length = 0; \$\('grade'\)\.length = 0; \$\('tn'\)\.textContent = ''; setIn\('sfm', ''\); setIn\('fpt', ''\); defs = \{\}; GENQ = null; SP = null; FD = null;/);
   assert.ok(sm.indexOf("$('kind').length = 0") < sm.indexOf('return fillBrand()'));
   console.log('tab reset tests pass'); }
+{ // Diameter updates live while typing (ME test, Dec 1): an input handler like Flutes and Max RPM; leaving the box still re-ranks tools.
+  const src = fs.readFileSync('app.js', 'utf8');
+  assert.match(src, /\$\('d'\)\.oninput = \(\) => \{ if \(!\(inV\('d'\) > 0\)\) return; TUSER_D = true; if \(mode === 'mill'\) showEng\(\); if \(isGen\(\)\) return fillGeneric\(\); run\(\); \};/);
+  assert.match(src, /\$\('d'\)\.onchange = \(\) =>/);
+  console.log('live diameter tests pass'); }

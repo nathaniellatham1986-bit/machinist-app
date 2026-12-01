@@ -658,6 +658,8 @@ document.querySelectorAll('[data-path]').forEach(b => b.onclick = () => { const 
 ['z', 'sfm', 'fpt', 'ae', 'ap', 'apT', 'len'].forEach(k => $(k).oninput = run); $('sup').onchange = run;
 if (LS.get('metric', false)) $('unit').onclick(); $('cool').value = LS.get('lastCoolant', 'flood'); machines(); { const m = LS.get('machines', [])[$('mach').value]; if (m) { const L = machLimits(m, mode, LIVE); MACHRPM = +L.rpm || 0; $('maxHp').value = L.hp || ''; } }
 $('myRpm').value = LS.get('myRpm', '') || ''; setRpmLimit();
+// Diameter updates live while typing, like Flutes and Max RPM (ME, Dec 1). Leaving the box still re-ranks the tool list (onchange).
+$('d').oninput = () => { if (!(inV('d') > 0)) return; TUSER_D = true; if (mode === 'mill') showEng(); if (isGen()) return fillGeneric(); run(); };
 $('myRpm').oninput = () => { LS.set('myRpm', MYRPM() || ''); setRpmLimit(); run(); };
 recallList();
 // Material is never remembered or defaulted: a fresh pick every open (Nathaniel, Nov 19 2026). A defaulted mild-steel number on a stainless part burns tools.
