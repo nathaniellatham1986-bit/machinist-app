@@ -232,7 +232,7 @@ export function resolveFeed({ tool, mat, iso, mode, cut = '', d, pool = [], base
 const CELLS = new Map();
 const SPECIALTY = /micro|miniature|long.?reach|reduced.?neck|extra.?long|barrel|ball.?nose|deep.?hole|high.?feed|hi.?feed/i;
 // Combination and form tools (drill/end mills, chamfer, countersink, dovetail, keyseat, engraving) and chamfer/countersink rows stay out of no-brand numbers.
-const COMBO = /drill\s*\/\s*end\s*mill|drill[- ]?mill|chamfer|countersink|dovetail|keyseat|engrav/i;
+const COMBO = /drill\s*\/\s*end\s*mill|drill[- ]?mill|chamfer|countersink|dovetail|keyseat|engrav|slitting.?saw|slitting cutter/i;
 const COMBO_ROW = /chamfer|countersink/i;
 const SUPERHARD = /\bCBN\b|\bPCD\b|ceramic|cermet|diamond|SUMIBORON|SUMIDIA|\bBNC?\d/i;
 const HT_WORDS = /harden|heat.?treated|pre.?hard|quench|\btempered\b|Verg[uü]t/i;
@@ -463,6 +463,8 @@ const fmt = (x, d) => d ? (+x).toFixed(d).replace(/^0(?=\.)/, '') : String(Math.
 const HT_PAIR = { '4140-ann': '4140-ht', '4140-ht': '4140-ann', '4340-ann': '4340-ht', '4340-ht': '4340-ann', 'p20-ann': 'p20-pre', 'p20-pre': 'p20-ann', 'd2-ann': 'd2-hard', 'd2-hard': 'd2-ann' };
 const HARD = m => !!m && (m.iso === 'H' || (m.hb && m.hb[0] >= 371)); // about 40 HRC and up
 const inchMm = x => `${x.toFixed(3)} in (${(x * 25.4).toFixed(1)} mm)`;
+const INCH_SIZES = [[0.0625, '1/16"'], [0.125, '1/8"'], [0.1875, '3/16"'], [0.25, '1/4"'], [0.3125, '5/16"'], [0.375, '3/8"'], [0.4375, '7/16"'], [0.5, '1/2"'], [0.625, '5/8"'], [0.75, '3/4"'], [1, '1"'], [1.25, '1-1/4"'], [1.5, '1-1/2"'], [2, '2"']];
+const inchSize = x => { const hit = INCH_SIZES.find(([v]) => Math.abs(v - x) < 0.02); if (hit) return hit[1]; const mm = x * 25.4, r = Math.round(mm); return Math.abs(mm - r) < 0.15 ? `${r} mm` : `${+x.toFixed(3)}"`; };
 // Generic / unknown tool: step-5 baseline only. "Not sure" is HSS. Coating unknown uses TiN, else uncoated.
 export function genericQuote({ baseline, mode, kind, sub = 'hss', coat = 'uncoated', unsure = false, d, z = 4, iso, mat = null, ae, ap, pitch, maxRpm = 0, maxHp = 0 }) {
   iso = mat?.iso || iso;
@@ -560,7 +562,7 @@ export function genericQuote({ baseline, mode, kind, sub = 'hss', coat = 'uncoat
   if (capNote) text += ' ' + capNote + '.';
   if (sfmAdj) text += ` DERIVED speed: ${sfmAdj}.`;
   if (colNote) text += ` Drill ${colNote}.`;
-  else if ((mode === 'mill' || mode === 'drill') && at > 0 && Math.abs(at - d) > 0.01) text += ` Printed for the ${inchMm(at)} size, used for ${inchMm(d)}.`;
+  else if ((mode === 'mill' || mode === 'drill') && at > 0 && inchSize(at) !== inchSize(d) && Math.abs(at - d) > 0.01) text += ` Nearest printed size ${inchSize(at)}.`;
   const runAe = ae != null ? ae : (mode === 'mill' ? 0.25 * d : d);
   let rpm = 0, ipm = 0, thin = null;
   if (mode === 'mill') { const o = compute({ sfm, d, fpt, z: z || 1, ae: runAe, ap: ap != null ? ap : d, stickout: 0, maxRpm, maxHp, iso }); rpm = o.rpm; ipm = o.ipm; thin = o.thin; }
