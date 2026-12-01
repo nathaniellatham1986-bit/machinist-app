@@ -488,6 +488,11 @@ export function genericQuote({ baseline, mode, kind, sub = 'hss', coat = 'uncoat
     const mild = genericCell(baseline, { ...q, iso: 'P' }, { id: 'p-mild', iso: 'P' });
     if (mild && !mild.group && mild.c.sfm < sfm) { sfm = mild.c.sfm; capNote = `Capped at mild steel: ${fmt(sfm)} SFM from ${mild.c.brand} ${mild.c.series}${pageNum(mild.c.page) ? ' p. ' + pageNum(mild.c.page) : ''} (derived, not printed for 4140; 4140 row prints ${fmt(c.sfm)})`; }
   }
+  // Cobalt card served by Hertel's HSS end-mill sheet: Hertel prints "Uncoated Cobalt End Mills: Increase speed by 25%" under that table (p.1).
+  // Applied to speed only, uncoated cobalt only (the printed scope), labeled DERIVED (ME, App Build, Dec 1).
+  let sfmAdj = '';
+  if (mode === 'mill' && useSub === 'cobalt' && useCoat === 'uncoated' && c.sub === 'hss' && /^Hertel/.test(c.brand) && /High Speed Steel End Mills/.test(c.series)) {
+    sfm = c.sfm * 1.25; sfmAdj = `Hertel +25% for cobalt (p. ${pageNum(c.page) || 1}: "Uncoated Cobalt End Mills: Increase speed by 25%"): ${fmt(c.sfm)} printed HSS × 1.25 = ${+sfm.toFixed(2)}${Number.isInteger(+sfm.toFixed(2)) ? '' : `, shown ${fmt(sfm)}`} SFM`; }
   const matWord = { hss: 'HSS', cobalt: 'cobalt', carbide: 'carbide' }[useSub] || useSub;
   // Stainless: the chip load shown is the floor (ME, App Build): rubbing work-hardens it.
   // HSS/cobalt end mill 3/8 in and up in steel on a printed chip load of .0010 or less (ME, App Build): say it's light; never a made-up number.
@@ -520,6 +525,7 @@ export function genericQuote({ baseline, mode, kind, sub = 'hss', coat = 'uncoat
   if (mode !== 'tap' && fpt) text += `; chip load: ${c.fRange ? `middle of printed range ${rng(c.fRange[0], c.fRange[1], 4)}` : 'as printed'}`;
   text += `. Source: ${c.brand} ${c.series}${pg ? ' p. ' + pg : ''}${c.row ? `, row “${c.row}”` : ''}.`;
   if (capNote) text += ' ' + capNote + '.';
+  if (sfmAdj) text += ` DERIVED speed: ${sfmAdj}.`;
   if (colNote) text += ` Drill ${colNote}.`;
   else if ((mode === 'mill' || mode === 'drill') && at > 0 && Math.abs(at - d) > 0.01) text += ` Printed for the ${inchMm(at)} size, used for ${inchMm(d)}.`;
   const runAe = ae != null ? ae : (mode === 'mill' ? 0.25 * d : d);
@@ -528,7 +534,7 @@ export function genericQuote({ baseline, mode, kind, sub = 'hss', coat = 'uncoat
   else if (mode === 'turn') { const o = turn({ sfm, d, ipr: fpt, ap: ap != null ? ap : 0.04, maxRpm }); rpm = o.rpm; ipm = o.ipm; }
   else { const o = drill({ sfm, d, ipr: fpt ?? 0, maxRpm }); rpm = o.rpm; ipm = o.ipm; }
   return {
-    step: 5, estimate: true, sfm, fpt, feedKind, rpm, ipm, thin, text, warn, caution, note, hardNote, capped: !!capNote, group: hit.group, coatUsed: useCoat, coatNote, unsure,
+    step: 5, estimate: true, sfm, fpt, feedKind, rpm, ipm, thin, text, warn, caution, note, hardNote, capped: !!capNote, sfmAdj, group: hit.group, coatUsed: useCoat, coatNote, unsure,
     url: c.url, page: c.page, brand: c.brand, series: c.series, catalog: c.catalog, derived: [],
   };
 }
