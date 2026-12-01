@@ -518,6 +518,9 @@ export function genericQuote({ baseline, mode, kind, sub = 'hss', coat = 'uncoat
   if (mode === 'mill' && HARD(mat) && (lightAp || /hard.?mill|high.?hard/i.test(`${c.series} ${c.row}`)))
     hardNote = `Hard-milling end mill, light cuts only${lightAp ? ` (about ${c.ap.toFixed(3).replace(/^0/, '')}" deep)` : ''}.`;
   if (useCoat === 'uncoated' && COATED(c.coat)) caution = `Coated-tool number. Uncoated ${matWord} needs a slower speed.`;
+  // ISO N without a named material can land on a brass/copper row (ME soft flag: 1/4 in HSS drill showed 130 SFM). That 130 is printed for brass on Guhring 235/245 p.1, not aluminum. Guhring 549/550 p.1 prints 260 SFM for Al wrought alloys — used when Aluminum 6061 is picked.
+  if (!caution && mode === 'drill' && iso === 'N' && hit.group && /brass|bronze|copper/i.test(c.row || '') && !/alumin|al wrought|al-alloy/i.test(c.row || ''))
+    caution = `ISO N group number from a ${(c.row || '').split('(')[0].trim() || 'brass/copper'} row, not aluminum. For Aluminum 6061, pick that material — Guhring 549/550 p.1 prints 260 SFM for Al wrought alloys.`;
   let text;
   if (unsure && useCoat === 'uncoated' && !coatNote && !warn) text = 'Generic HSS uncoated (tool material unknown)';
   else if (mode === 'mill') text = `Generic ${matWord} ${z}-fl baseline`;

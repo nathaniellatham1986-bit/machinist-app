@@ -882,7 +882,12 @@ console.log('estimate tests ok');
   const drillAl = genericQuote({ baseline: base, mode: 'drill', kind: 'Drill', sub: 'hss', coat: 'uncoated', d: 0.25, z: 2, iso: 'N' });
   const flag = (name, sfm, lo, hi) => { const off = sfm < lo || sfm > hi; console.log(`${off ? 'FLAG' : 'ok'} ${name}: ${sfm} SFM, sanity ${lo}-${hi}`); assert.ok(sfm > lo * 0.75 && sfm < hi * 1.5, name + ' far off ' + sfm); };
   flag('HSS 1/2 end mill mild', mill.sfm, 60, 100);
-  flag('HSS 1/4 drill aluminum', drillAl.sfm, 150, 300);
+  // iso-N-only lands on brass 130 (Guhring 235/245 p.1), which trips the 150-300 sanity window. Named 6061 uses the printed aluminum row (Guhring 549/550 p.1, 260 SFM, 1/4 in .0100).
+  flag('HSS 1/4 drill ISO N (brass group)', drillAl.sfm, 90, 180);
+  assert.equal(drillAl.sfm, 130); assert.match(drillAl.text, /Brass, long-chipping/); assert.match(drillAl.caution, /not aluminum/);
+  { const al = genericQuote({ baseline: base, mode: 'drill', kind: 'Drill', sub: 'hss', coat: 'uncoated', d: 0.25, z: 2, iso: 'N', mat: JSON.parse(fs.readFileSync('data/materials.json', 'utf8')).materials.find(m => m.id === 'al6061') });
+    flag('HSS 1/4 drill aluminum 6061', al.sfm, 150, 300);
+    assert.equal(al.sfm, 260); assert.equal(al.fpt, 0.01); assert.match(al.text, /Al wrought alloys/); assert.equal(al.caution || '', ''); }
   console.log('baseline sanity', { mill: { sfm: mill.sfm, fpt: mill.fpt, rpm: +mill.rpm.toFixed(0), ipm: +mill.ipm.toFixed(2), from: mill.brand + ' ' + mill.series }, drillAl: { sfm: drillAl.sfm, fpt: drillAl.fpt, rpm: +drillAl.rpm.toFixed(0), ipm: +drillAl.ipm.toFixed(2), from: drillAl.brand + ' ' + drillAl.series } });
   // Generic by material (ME test items 1-3): material rows first, hardness enforced, every pick gets a printed page.
   { const mats = JSON.parse(fs.readFileSync('data/materials.json', 'utf8')).materials, g = id => mats.find(m => m.id === id);
