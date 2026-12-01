@@ -54,7 +54,10 @@
    "iso": "N",
    "name": "Brass C360 (free-cutting)",
    "named": "C360|C36000|360 brass|free.?cutting brass",
-   "group": "brass|copper alloy|copper"
+   "group": "brass|copper alloy|copper",
+   "near": "bronze|copper",
+   "nearBad": "alumin|magnes|plastic",
+   "nearName": "copper alloy / bronze row"
   },
   {
    "id": "plastic",
@@ -139,7 +142,11 @@
    "hb": [
     0,
     250
-   ]
+   ],
+   "near": "tool steel|die steel|cold.?work",
+   "nearBad": "\\bH13\\b|\\bP20\\b|hot.?work|mou?ld|harden|\\bHRC\\b|\\bRc\\b",
+   "nearName": "tool steel row",
+   "sibFirst": true
   },
   {
    "id": "d2-hard",
