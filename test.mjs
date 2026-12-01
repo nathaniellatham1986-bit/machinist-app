@@ -647,8 +647,8 @@ console.log('estimate tests ok');
       if (cover === '316') assert.ok(c.materials.includes('ss316') && !c.materials.includes('ss304'), f);
       else if (cover === 'both') assert.ok(c.materials.includes('ss304') && c.materials.includes('ss316'), f + ' ' + (c.sourceGroup || '').slice(0, 60));
       else assert.ok(c.materials.includes('ss304') && !c.materials.includes('ss316'), cover + ' ' + f); })); }
-  assert.equal(n, 139778);
-  assert.equal(h.digest('hex'), 'c7312726f4ba2bd319ac87e75ed5810ab20eccffe79d001c4a24598cc8b50601'); // all ranged Mitsubishi derived rows split per printed size (maker-once)
+  assert.equal(n, 139790);
+  assert.equal(h.digest('hex'), '491b006dc1699e5d6a821a67e73155564b4baaef0b3077471fdac14607221a3f'); // all ranged Mitsubishi derived rows split per printed size (maker-once)
   console.log('304/316 split tests pass'); }
 // Iscar CNMG 432-TF IC908 box label: ISO P range only. Midpoint of the printed range; no M/K/S/H/N numbers; TBD stub gone.
 { const { pick, matchMat } = await import('./calc.js');
@@ -1111,7 +1111,7 @@ console.log('estimate tests ok');
         const q = gq(mode, sub, m.id, d, { coat, pitch: mode === 'tap' ? 0.05 : undefined }); n++;
         assert.ok(q && q.sfm > 0 && q.rpm > 0 && q.ipm > 0, `no generic number: ${mode} ${sub} ${coat} ${m.id} ${d}`);
         assert.match(q.text, / p\. \d+/, `generic without a page: ${mode} ${sub} ${m.id} ${d}: ${q.text}`);
-        if (q.caution && !/No maker prints a tap speed for D2|No maker prints an HSS end-mill row for ductile/.test(q.caution)) assert.equal(coat, 'uncoated');
+        if (q.caution && !/No maker prints a tap speed for D2|No maker prints an HSS end-mill row for ductile|OSG prints \S+ SFM for ~35 HRC/.test(q.caution)) assert.equal(coat, 'uncoated');
       }
     console.log('generic by material pass', n, { ht: ht.sfm, mild: mild.sfm, inconelHSS: inc.sfm, turn304: [t304.sfm, t304.fpt], tap: [tap.sfm, tap.rpm.toFixed(0)] }); }
   const gTools = gdoc.tools.map((t, i) => ({ key: 'guhring-drill-ipr-v2.json#' + i, brand: t.brand, series: t.series, mode: t.mode }));
@@ -1213,6 +1213,25 @@ console.log('estimate tests ok');
   const src = fs.readFileSync('app.js', 'utf8');
   assert.match(src, /No maker prints a tap speed for D2 at 50–62 HRC/);
   console.log('hardened D2 tap note tests pass'); }
+{ // ~35 HRC printed tap columns (ME, Dec 1): printed ~35 HRC speed serves only ~35 HRC material; generic hardened-steel cards (40+ HRC too) keep the slower 35-45 HRC row and say what OSG prints for ~35 HRC.
+  const { genericQuote } = await import('./fallback.js'), { matBad, hardnessBand } = await import('./calc.js');
+  const base = JSON.parse(fs.readFileSync('data/_baseline.json', 'utf8')), mats = JSON.parse(fs.readFileSync('data/materials.json', 'utf8')).materials, g = id => mats.find(m => m.id === id);
+  const tap = JSON.parse(fs.readFileSync('data/osg-tap.json', 'utf8')).tools;
+  const t13014 = tap.find(t => t.series === 'List 13014'), c35 = t13014.conditions.find(c => c.label === 'Hardened Steel ~35 HRC'), c3545 = t13014.conditions.find(c => c.label === 'Hardened Steel 35-45 HRC');
+  assert.deepEqual([c35.sfm.min, c35.sfm.max, c35.source.page], [15, 35, '515']); assert.deepEqual([c3545.sfm.min, c3545.sfm.max], [8, 15]);
+  // ~35 HRC gets the printed ~35 column: its band is the 35 HRC point; ~35 HRC material takes it, 40 HRC and up does not.
+  assert.deepEqual(hardnessBand(c35.label).map(Math.round), [327, 327]);
+  assert.equal(matBad({ id: 'x35', iso: 'H', hb: [320, 335] }, c35), false);
+  assert.equal(matBad({ id: 'x40', iso: 'H', hb: [371, 420] }, c35), true); assert.equal(matBad(g('h13-hard'), c35), true); assert.equal(matBad(g('d2-hard'), c35), true);
+  // Pinned: no ISO-group or material baseline cell is ever a ~35 row, so 40+ HRC cards keep the 35-45 HRC row (8 SFM on 13014).
+  assert.ok(!base.cells.some(c => /~\s*\d+\s*HRC/.test(c.row || '')));
+  for (const id of ['d2-hard', 'h13-hard']) { const q = genericQuote({ baseline: base, mode: 'tap', kind: 'Tap', sub: 'hss', coat: 'uncoated', d: 0.25, z: 2, iso: 'H', mat: g(id), pitch: 0.05 });
+    assert.equal(q.sfm, 8, id); assert.match(q.text, /Hardened Steel 35-45 HRC/); assert.match(q.caution, /OSG prints 15–35 SFM for ~35 HRC \(p\. 515\)/); assert.match(q.caution, /35–45 HRC/); }
+  const qg = genericQuote({ baseline: base, mode: 'tap', kind: 'Tap', sub: 'hss', coat: 'uncoated', d: 0.25, z: 2, iso: 'H', pitch: 0.05 });
+  assert.equal(qg.sfm, 8); assert.match(qg.caution, /OSG prints 15–35 SFM for ~35 HRC/);
+  // data: the ~35 column is stored for every tool that prints one (24 lists beyond the 16xxx forming taps + the 8 forming lists)
+  assert.equal(tap.filter(t => t.conditions.some(c => c.label === 'Hardened Steel ~35 HRC')).length, 32);
+  console.log('~35 HRC tap column tests pass'); }
 { // Ductile HSS end mills: no maker prints a ductile-specific HSS row (ME, Dec 1). Keep the ISO K group number, say so plainly, never invent.
   const { genericQuote } = await import('./fallback.js');
   const base = JSON.parse(fs.readFileSync('data/_baseline.json', 'utf8')), mats = JSON.parse(fs.readFileSync('data/materials.json', 'utf8')).materials, du = mats.find(m => m.id === 'ductile-iron');

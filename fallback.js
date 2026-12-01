@@ -342,6 +342,10 @@ export function noteBaseline(t) {
     if (!(sfm > 0) || (!tap && !feed)) continue;
     const coat = coatOf(t, c), cite = { brand: brandName(t.brand), series: t.series || '', page: c.source.page || '', url: c.source.url || '', catalog: c.source.catalog || '', row: String(c.sourceGroup || c.label || '').slice(0, 140) };
     const hb = hardnessBand(rowBits(c)), extra = hb ? { hb: hb.map(Math.round) } : {};
+    // A printed "~35 HRC" column is a point, not a band (ME, Dec 1): it never feeds the ISO-group number (generic hardened cards also cover 40+ HRC and keep the slower 35-45 HRC row).
+    // The 35-45 HRC row of the same tool carries what OSG prints for ~35 HRC so the generic card can say so.
+    const pointRow = /~\s*\d+\s*HRC/i.test(c.label ?? '');
+    if (tap && !pointRow && /35\s*-\s*45\s*HRC/i.test(c.label ?? '')) { const p35 = t.conditions.find(x => x?.iso === c.iso && x.sfm && /~\s*35\s*HRC/i.test(x.label ?? '')); if (p35) extra.alt = `OSG prints ${p35.sfm.min}${p35.sfm.max > p35.sfm.min ? `–${p35.sfm.max}` : ''} SFM for ~35 HRC (p. ${pageNum(p35.source?.page) || ''}).`; }
     if (sSpan) extra.sfmHi = Math.round(sSpan[1]); if (fSpan) extra.fRange = fSpan.map(x => +x.toFixed(5));
     if (t.mode === 'turn') extra.op = SUPERHARD.test(`${t.series ?? ''} ${t.type ?? ''} ${t.grade ?? ''} ${c.grade ?? ''} ${c.label ?? ''}`) ? 'Superhard' : turnOpOf(t, c);
     // Same ISO group. Plastics (app group O) also take rows that name them under another group (ISCAR files "fiber plastics" under N).
@@ -349,7 +353,7 @@ export function noteBaseline(t) {
     const dormerWmg = !!c.wmgKnownPath;
     const mats = dormerWmg ? [] : MATS.map(m => [m.id, m.iso === c.iso ? matTier(m, c) : m.iso === 'O' && matchMat(m, c) === 'named' ? matTier(m, c) : null]).filter(([, k]) => k != null);
     const rowId = `${cite.brand}|${cite.series}|${c.label || ''}|${c.iso}|${sfm}`;
-    const put = cell => { consider(cell, rowId); for (const [mat, tier] of mats) consider({ ...cell, mat, tier }, rowId); };
+    const put = cell => { if (!pointRow) consider(cell, rowId); for (const [mat, tier] of mats) consider({ ...cell, mat, tier }, rowId); };
     if (tap) { put({ mode: t.mode, kind, sub, coat, iso: c.iso, dia: 0.5, sfm, feed: null, feedKind: 'pitch', at: 0.5, ...extra, ...cite }); continue; }
     // Drills keep every printed diameter column of the row, so the quote can use the column for the drill asked for.
     const cols = t.mode === 'drill' && feed.points?.length > 1 ? feed.points.map(([x, v]) => [+x.toFixed(4), +v.toFixed(5)]).sort((p, q) => p[0] - q[0]) : null;
@@ -532,6 +536,7 @@ export function genericQuote({ baseline, mode, kind, sub = 'hss', coat = 'uncoat
   if (!caution && mode === 'drill' && iso === 'N' && hit.group && /brass|bronze|copper/i.test(c.row || '') && !/alumin|al wrought|al-alloy/i.test(c.row || ''))
     caution = `ISO N group number from a ${(c.row || '').split('(')[0].trim() || 'brass/copper'} row, not aluminum. For Aluminum 6061, pick that material — Guhring 549/550 p.1 prints 260 SFM for Al wrought alloys.`;
   // Hardened D2 taps: no catalog prints 58+ HRC / 50–62 HRC tap speeds (ME, Dec 1). Keep the nearest printed row (OSG List 13014 p.515, Hardened Steel 35–45 HRC) and say so plainly.
+  if (mode === 'tap' && c.alt) caution = (caution ? caution + ' ' : '') + `${c.alt} The number shown is for 35–45 HRC (generic hardened steel also covers 40 HRC and up).`;
   if (mode === 'tap' && mat?.id === 'd2-hard')
     caution = (caution ? caution + ' ' : '') + 'No maker prints a tap speed for D2 at 50–62 HRC (nothing at 58+ HRC). Number shown is the nearest printed row, labeled on the source line.';
   // Ductile HSS end mills: no maker prints a ductile-specific HSS end-mill row (ME, Dec 1). Keep the ISO K group number (Hertel gray iron, etc.) and say so plainly. Never invent a ductile HSS speed.
