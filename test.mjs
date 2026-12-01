@@ -779,6 +779,7 @@ console.log('estimate tests ok');
   assert.match(appSrc, /LS\.set\('myRpm'/); assert.match(appSrc, /LS\.get\('myRpm'/); assert.doesNotMatch(appSrc, /LS\.set\('(mat|lastMat)/);
   assert.match(appSrc, /Math\.min\(a, b\)/); assert.match(appSrc, /RPM capped at your max \(\$\{MYRPM\(\)\}\)/);
   assert.match(appSrc, /function noLimit\(\) \{ return !\$\('mach'\)\.value && !MYRPM\(\); \}/);
+  assert.match(appSrc, /if \(BAR\.capped\) \$\('bar'\)\.innerHTML \+= `<span class="warn" id="barCap"/); assert.match(appSrc, /if \(o\.capped\) BAR\.capped = true;/); assert.match(appSrc, /if \(r\.capped\) BAR\.capped = true;/); assert.doesNotMatch(appSrc, /'capped at machine max RPM<\/span>'/);
   { const { compute } = await import('./calc.js'); const free = compute({ sfm: 1000, d: 0.25, fpt: 0.002, z: 3, ae: 0.0625, ap: 0.25, stickout: 0, maxRpm: 0, maxHp: 0, iso: 'N' }), cap = compute({ sfm: 1000, d: 0.25, fpt: 0.002, z: 3, ae: 0.0625, ap: 0.25, stickout: 0, maxRpm: 4000, maxHp: 0, iso: 'N' });
     assert.ok(free.rpm > 15000 && !free.capped); assert.ok(cap.capped && Math.abs(cap.rpm - 4000) < 1e-6); assert.ok(Math.abs(cap.ipm / free.ipm - 4000 / free.rpm) < 1e-6, 'IPM recomputed at the capped RPM'); }
   assert.match(appSrc, /ESTIMATE · source/); // short tag on each generic card
