@@ -109,7 +109,11 @@ function setMode(m) {
   $('zHint').textContent = m === 'bore' ? '(on the head)' : '';
   $('soName').textContent = m === 'bore' ? 'Bar stickout' : 'Stickout';
   $('soHint').textContent = m === 'bore' ? '(out of the holder)' : '';
-  if (m === 'bore') $('z').value = 1; machines();
+  // Tab change (ME, Dec 1): nothing from the last tab carries over. Tool type, tool/grade pick, flutes/edges and the last tab's SFM/feed are reset,
+  // so Turn's insert numbers or Bore's single edge never land on an end mill.
+  if (m === 'bore') $('z').value = 1; else if (m === 'mill') $('z').value = 4;
+  $('kind').length = 0; $('grade').length = 0; $('tn').textContent = ''; setIn('sfm', ''); setIn('fpt', ''); defs = {}; GENQ = null; SP = null; FD = null;
+  machines();
   Object.assign(frac, { ae: 0.25, ap: 1 }); $('ae').value = 25; $('aeU').value = 'pct'; $('ap').value = 1; $('apU').value = 'xd'; TUSER_D = false; setIn('d', { mill: 0.5, drill: 0.5, bore: 1, tap: threads.threads[$('thr').value]?.d_in }[m] ?? ''); // diameter resets to the tab default (Turn asks for real stock Ø)
   // Review3 #8: engagement/pass/cut back to mode defaults; material, coolant, machine kept
   $('pass').value = ''; $('cut').value = ''; $('brand').length = 0; $('tool').length = 0; $('cq').value = ''; return fillBrand();

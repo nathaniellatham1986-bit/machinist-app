@@ -1156,3 +1156,9 @@ console.log('estimate tests ok');
   const bad = files.filter(f => { const s = fs.readFileSync(f, 'utf8'); return marks.some(m => s.includes(m)); });
   assert.deepEqual(bad, []);
   console.log('conflict marker tests pass'); }
+{ // Tab change resets the tool type, tool/grade, flutes and the last tab's SFM/feed (ME test, Dec 1: Turn->Mill put 394 SFM/.0158 on an end mill; Bore->Mill left 1 flute and "Criterion MBS").
+  const src = fs.readFileSync('app.js', 'utf8'), sm = src.slice(src.indexOf('function setMode('), src.indexOf('const toolOk ='));
+  assert.match(sm, /if \(m === 'bore'\) \$\('z'\)\.value = 1; else if \(m === 'mill'\) \$\('z'\)\.value = 4;/);
+  assert.match(sm, /\$\('kind'\)\.length = 0; \$\('grade'\)\.length = 0; \$\('tn'\)\.textContent = ''; setIn\('sfm', ''\); setIn\('fpt', ''\); defs = \{\}; GENQ = null; SP = null; FD = null;/);
+  assert.ok(sm.indexOf("$('kind').length = 0") < sm.indexOf('return fillBrand()'));
+  console.log('tab reset tests pass'); }
