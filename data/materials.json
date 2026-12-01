@@ -77,7 +77,7 @@
    "id": "ductile-iron",
    "iso": "K",
    "name": "Ductile (nodular) iron",
-   "named": "ductile|nodular|\\bGGG|\\bFCD|65-45-12|80-55-06",
+   "named": "ductile|nodular|\\bGGG|\\bFCD|65-45-12|80-55-06|spheroidal graphite|\\bSG iron",
    "group": "ductile|nodular|spheroid|cast iron(?!.*(gr[ae]y|lamellar))"
   },
   {
