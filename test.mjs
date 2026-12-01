@@ -1097,7 +1097,7 @@ console.log('estimate tests ok');
         const q = gq(mode, sub, m.id, d, { coat, pitch: mode === 'tap' ? 0.05 : undefined }); n++;
         assert.ok(q && q.sfm > 0 && q.rpm > 0 && q.ipm > 0, `no generic number: ${mode} ${sub} ${coat} ${m.id} ${d}`);
         assert.match(q.text, / p\. \d+/, `generic without a page: ${mode} ${sub} ${m.id} ${d}: ${q.text}`);
-        if (q.caution && !/No maker prints a tap speed for D2/.test(q.caution)) assert.equal(coat, 'uncoated');
+        if (q.caution && !/No maker prints a tap speed for D2|No maker prints an HSS end-mill row for ductile/.test(q.caution)) assert.equal(coat, 'uncoated');
       }
     console.log('generic by material pass', n, { ht: ht.sfm, mild: mild.sfm, inconelHSS: inc.sfm, turn304: [t304.sfm, t304.fpt], tap: [tap.sfm, tap.rpm.toFixed(0)] }); }
   const gTools = gdoc.tools.map((t, i) => ({ key: 'guhring-drill-ipr-v2.json#' + i, brand: t.brand, series: t.series, mode: t.mode }));
@@ -1199,3 +1199,12 @@ console.log('estimate tests ok');
   const src = fs.readFileSync('app.js', 'utf8');
   assert.match(src, /No maker prints a tap speed for D2 at 50–62 HRC/);
   console.log('hardened D2 tap note tests pass'); }
+{ // Ductile HSS end mills: no maker prints a ductile-specific HSS row (ME, Dec 1). Keep the ISO K group number, say so plainly, never invent.
+  const { genericQuote } = await import('./fallback.js');
+  const base = JSON.parse(fs.readFileSync('data/_baseline.json', 'utf8')), mats = JSON.parse(fs.readFileSync('data/materials.json', 'utf8')).materials, du = mats.find(m => m.id === 'ductile-iron');
+  const q = genericQuote({ baseline: base, mode: 'mill', kind: 'End mill', sub: 'hss', coat: 'uncoated', d: 0.5, z: 4, iso: du.iso, mat: du, ae: 0.125, ap: 0.5 });
+  assert.ok(q.group); assert.match(q.text, /Group number \(ISO K\)/); assert.match(q.caution, /No maker prints an HSS end-mill row for ductile iron/);
+  assert.ok(q.sfm > 0 && q.fpt > 0); // still a printed group number, never a blank card
+  const src = fs.readFileSync('app.js', 'utf8');
+  assert.match(src, /No maker prints an HSS end-mill row for ductile iron/);
+  console.log('ductile HSS end mill note tests pass', q.sfm, q.brand, q.series); }

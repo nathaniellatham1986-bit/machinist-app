@@ -496,6 +496,7 @@ function run() { tapBox(); updateFindLink(); favMark();
   if (gq?.warn) w += `<div class="out"><span class="warn">${esc(gq.warn)}</span></div>`;
   if (gq?.caution) w += `<div class="out"><span class="amb">${esc(gq.caution)}</span></div>`;
   if (mode === 'tap' && matSel()?.id === 'd2-hard' && !(gq?.caution || '').includes('No maker prints a tap speed for D2')) w += `<div class="out"><span class="amb">No maker prints a tap speed for D2 at 50–62 HRC (nothing at 58+ HRC). Number shown is the nearest printed row, labeled on the source line.</span></div>`;
+  if (mode === 'mill' && matSel()?.id === 'ductile-iron' && !isGen() && substrateOf(curTool()) === 'hss') { const c = curTool()?.conditions?.[$('cond').value], s = `${c?.sourceGroup || ''} ${c?.label || ''} ${c?.material || ''}`; if (!/ductile|nodular|spheroidal/i.test(s)) w += `<div class="out"><span class="amb">No maker prints an HSS end-mill row for ductile iron. Number shown is an ISO K (cast iron) group number, not a ductile-specific row.</span></div>`; }
   if (gq?.hardNote) w += `<div class="out"><span class="amb">${esc(gq.hardNote)}</span></div>`;
   if (gq?.smallNote) w += `<div class="out" id="smallNote"><span class="amb">${esc(gq.smallNote)}</span><br><span class="mut">${esc(gq.shopHalf)}</span></div>`;
   if (gq?.note) w += `<div class="out"><span class="mut">${esc(gq.note)}</span></div>`; // gray

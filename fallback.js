@@ -524,6 +524,9 @@ export function genericQuote({ baseline, mode, kind, sub = 'hss', coat = 'uncoat
   // Hardened D2 taps: no catalog prints 58+ HRC / 50–62 HRC tap speeds (ME, Dec 1). Keep the nearest printed row (OSG List 13014 p.515, Hardened Steel 35–45 HRC) and say so plainly.
   if (mode === 'tap' && mat?.id === 'd2-hard')
     caution = (caution ? caution + ' ' : '') + 'No maker prints a tap speed for D2 at 50–62 HRC (nothing at 58+ HRC). Number shown is the nearest printed row, labeled on the source line.';
+  // Ductile HSS end mills: no maker prints a ductile-specific HSS end-mill row (ME, Dec 1). Keep the ISO K group number (Hertel gray iron, etc.) and say so plainly. Never invent a ductile HSS speed.
+  if (mode === 'mill' && useSub === 'hss' && mat?.id === 'ductile-iron' && hit.group)
+    caution = (caution ? caution + ' ' : '') + 'No maker prints an HSS end-mill row for ductile iron. Number shown is an ISO K (cast iron) group number, not a ductile-specific row.';
   let text;
   if (unsure && useCoat === 'uncoated' && !coatNote && !warn) text = 'Generic HSS uncoated (tool material unknown)';
   else if (mode === 'mill') text = `Generic ${matWord} ${z}-fl baseline`;
