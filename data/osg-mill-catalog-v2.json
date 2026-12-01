@@ -74196,7 +74196,7 @@
       "url": "https://osgtool.com/content/literature/8002024CA/ToolingSolutionsProductCatalogVol1.pdf#page=1449",
       "page": "1449 (PDF p.1449)",
       "retrieved": "2026-10-23",
-      "notes": "Printed RPM and feed per diameter: 0.5mm: 25,000               19.7; 1mm: 25,000               29.7; 1.5mm: 24,280               38.8; 2mm: 18,410               30.2; 3mm: 12,130               22.0 | Page notes: 1. Use a rigid and precise machine and holder. 2. We suggest using air blow or MQL (mist). 3. When using low speed machines, use the maximum speed and adjust feed rate. 4. During heavy load operations such as corner processing, reduce the speed and feed. 5. The run out of the end mill should be within 10 microns (.0004\u2019\u2019) after chucking.",
+      "notes": "Printed RPM and feed per diameter: 0.5mm: 25,000               19.7; 1mm: 25,000               29.7; 1.5mm: 24,280               38.8; 2mm: 18,410               30.2; 3mm: 12,130               22.0 | Page notes: 1. Use a rigid and precise machine and holder. 2. We suggest using air blow or MQL (mist). 3. When using low speed machines, use the maximum speed and adjust feed rate. 4. During heavy load operations such as corner processing, reduce the speed and feed. 5. The run out of the end mill should be within 10 microns (.0004\u2019\u2019) after chucking. | Unit check: OSG does not print a unit on the Mill Dia. column of this page (its Depth of Cut header is in mm). Diameters are read as millimetres because RPM x diameter then matches the printed speed: 258-495 SFM (50-60 HRC column); 3 mm at 12,130 RPM = 375 SFM, 2 mm at 18,410 RPM = 379 SFM; in inches the speeds would be about 25 times too high.",
       "derivation": "fz = printed feed (in/min) / (z=2 x printed RPM); metric diameter keys converted to inches (mm/25.4). Mill Dia. column prints no unit: read as mm because the page gives depth of cut in mm and the printed RPM matches the printed SFM only in mm"
      },
      "iso": "P",
@@ -74239,7 +74239,8 @@
         }
        }
       }
-     }
+     },
+     "note": "OSG does not print a unit on the Mill Dia. column of this page (its Depth of Cut header is in mm). Diameters are read as millimetres because RPM x diameter then matches the printed speed: 258-495 SFM (50-60 HRC column); 3 mm at 12,130 RPM = 375 SFM, 2 mm at 18,410 RPM = 379 SFM; in inches the speeds would be about 25 times too high."
     },
     {
      "label": "Standard Milling \u00b7 Hardened Steels Speed Feed \u00b7 50-60 HRC",
@@ -74270,7 +74271,7 @@
       "url": "https://osgtool.com/content/literature/8002024CA/ToolingSolutionsProductCatalogVol1.pdf#page=1449",
       "page": "1449 (PDF p.1449)",
       "retrieved": "2026-10-23",
-      "notes": "Printed RPM and feed per diameter: 0.5mm: 25,000               19.7; 1mm: 25,000               29.7; 1.5mm: 24,280               38.8; 2mm: 18,410               30.2; 3mm: 12,130               22.0 | Page notes: 1. Use a rigid and precise machine and holder. 2. We suggest using air blow or MQL (mist). 3. When using low speed machines, use the maximum speed and adjust feed rate. 4. During heavy load operations such as corner processing, reduce the speed and feed. 5. The run out of the end mill should be within 10 microns (.0004\u2019\u2019) after chucking.",
+      "notes": "Printed RPM and feed per diameter: 0.5mm: 25,000               19.7; 1mm: 25,000               29.7; 1.5mm: 24,280               38.8; 2mm: 18,410               30.2; 3mm: 12,130               22.0 | Page notes: 1. Use a rigid and precise machine and holder. 2. We suggest using air blow or MQL (mist). 3. When using low speed machines, use the maximum speed and adjust feed rate. 4. During heavy load operations such as corner processing, reduce the speed and feed. 5. The run out of the end mill should be within 10 microns (.0004\u2019\u2019) after chucking. | Unit check: OSG does not print a unit on the Mill Dia. column of this page (its Depth of Cut header is in mm). Diameters are read as millimetres because RPM x diameter then matches the printed speed: 258-495 SFM (50-60 HRC column); 3 mm at 12,130 RPM = 375 SFM, 2 mm at 18,410 RPM = 379 SFM; in inches the speeds would be about 25 times too high.",
       "derivation": "fz = printed feed (in/min) / (z=2 x printed RPM); metric diameter keys converted to inches (mm/25.4). Mill Dia. column prints no unit: read as mm because the page gives depth of cut in mm and the printed RPM matches the printed SFM only in mm"
      },
      "iso": "H",
@@ -74313,7 +74314,8 @@
         }
        }
       }
-     }
+     },
+     "note": "OSG does not print a unit on the Mill Dia. column of this page (its Depth of Cut header is in mm). Diameters are read as millimetres because RPM x diameter then matches the printed speed: 258-495 SFM (50-60 HRC column); 3 mm at 12,130 RPM = 375 SFM, 2 mm at 18,410 RPM = 379 SFM; in inches the speeds would be about 25 times too high."
     }
    ],
    "flutes": 2
@@ -74353,7 +74355,7 @@
       "url": "https://osgtool.com/content/literature/8002024CA/ToolingSolutionsProductCatalogVol1.pdf#page=1450",
       "page": "1450 (PDF p.1450)",
       "retrieved": "2026-10-23",
-      "notes": "Printed RPM and feed per diameter: 0.5mm: 25,000               19.7; 1mm: 22,310               25.5; 1.5mm: 14,890               24.1; 2mm: 11,290               18.4; 3mm: 7,430               11.6 | Page notes: 1. Use a rigid and precise machine and holder. 2. We suggest using air blow or MQL (mist). 3. When using low speed machines, use the maximum speed and adjust feed rate. 4. During heavy load operations such as corner processing, reduce the speed and feed. 5. The run out of the end mill should be within 10 microns (.0004\u2019\u2019) after chucking.",
+      "notes": "Printed RPM and feed per diameter: 0.5mm: 25,000               19.7; 1mm: 22,310               25.5; 1.5mm: 14,890               24.1; 2mm: 11,290               18.4; 3mm: 7,430               11.6 | Page notes: 1. Use a rigid and precise machine and holder. 2. We suggest using air blow or MQL (mist). 3. When using low speed machines, use the maximum speed and adjust feed rate. 4. During heavy load operations such as corner processing, reduce the speed and feed. 5. The run out of the end mill should be within 10 microns (.0004\u2019\u2019) after chucking. | Unit check: OSG does not print a unit on the Mill Dia. column of this page (its Depth of Cut header is in mm). Diameters are read as millimetres because RPM x diameter then matches the printed speed: 155-309 SFM (50-60 HRC column); 3 mm at 7,430 RPM = 230 SFM, 2 mm at 11,290 RPM = 233 SFM; in inches the speeds would be about 25 times too high.",
       "derivation": "fz = printed feed (in/min) / (z=2 x printed RPM); metric diameter keys converted to inches (mm/25.4). Mill Dia. column prints no unit: read as mm because the page gives depth of cut in mm and the printed RPM matches the printed SFM only in mm"
      },
      "iso": "P",
@@ -74396,7 +74398,8 @@
         }
        }
       }
-     }
+     },
+     "note": "OSG does not print a unit on the Mill Dia. column of this page (its Depth of Cut header is in mm). Diameters are read as millimetres because RPM x diameter then matches the printed speed: 155-309 SFM (50-60 HRC column); 3 mm at 7,430 RPM = 230 SFM, 2 mm at 11,290 RPM = 233 SFM; in inches the speeds would be about 25 times too high."
     },
     {
      "label": "Standard Milling \u00b7 Hardened Steels Speed Feed \u00b7 50-60 HRC",
@@ -74427,7 +74430,7 @@
       "url": "https://osgtool.com/content/literature/8002024CA/ToolingSolutionsProductCatalogVol1.pdf#page=1450",
       "page": "1450 (PDF p.1450)",
       "retrieved": "2026-10-23",
-      "notes": "Printed RPM and feed per diameter: 0.5mm: 25,000               19.7; 1mm: 22,310               25.5; 1.5mm: 14,890               24.1; 2mm: 11,290               18.4; 3mm: 7,430               11.6 | Page notes: 1. Use a rigid and precise machine and holder. 2. We suggest using air blow or MQL (mist). 3. When using low speed machines, use the maximum speed and adjust feed rate. 4. During heavy load operations such as corner processing, reduce the speed and feed. 5. The run out of the end mill should be within 10 microns (.0004\u2019\u2019) after chucking.",
+      "notes": "Printed RPM and feed per diameter: 0.5mm: 25,000               19.7; 1mm: 22,310               25.5; 1.5mm: 14,890               24.1; 2mm: 11,290               18.4; 3mm: 7,430               11.6 | Page notes: 1. Use a rigid and precise machine and holder. 2. We suggest using air blow or MQL (mist). 3. When using low speed machines, use the maximum speed and adjust feed rate. 4. During heavy load operations such as corner processing, reduce the speed and feed. 5. The run out of the end mill should be within 10 microns (.0004\u2019\u2019) after chucking. | Unit check: OSG does not print a unit on the Mill Dia. column of this page (its Depth of Cut header is in mm). Diameters are read as millimetres because RPM x diameter then matches the printed speed: 155-309 SFM (50-60 HRC column); 3 mm at 7,430 RPM = 230 SFM, 2 mm at 11,290 RPM = 233 SFM; in inches the speeds would be about 25 times too high.",
       "derivation": "fz = printed feed (in/min) / (z=2 x printed RPM); metric diameter keys converted to inches (mm/25.4). Mill Dia. column prints no unit: read as mm because the page gives depth of cut in mm and the printed RPM matches the printed SFM only in mm"
      },
      "iso": "H",
@@ -74470,7 +74473,8 @@
         }
        }
       }
-     }
+     },
+     "note": "OSG does not print a unit on the Mill Dia. column of this page (its Depth of Cut header is in mm). Diameters are read as millimetres because RPM x diameter then matches the printed speed: 155-309 SFM (50-60 HRC column); 3 mm at 7,430 RPM = 230 SFM, 2 mm at 11,290 RPM = 233 SFM; in inches the speeds would be about 25 times too high."
     }
    ],
    "flutes": 2

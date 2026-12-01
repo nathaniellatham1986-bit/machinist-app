@@ -607,7 +607,7 @@
      "aex": 0.1,
      "iso": "P",
      "status": "verified",
-     "note": "Printed speed and feed (verified): 0.015: 2290 RPM, 0.1 in/min; 0.02: 17175 RPM, 0.8 in/min; 0.03: 11450 RPM, 0.8 in/min; 3/64: 7330 RPM, 1.3 in/min; 1/16: 5495 RPM, 1.4 in/min; 5/64: 4395 RPM, 1.5 in/min; 1/8: 2750 RPM, 1.6 in/min; 5/32: 2200 RPM, 1.7 in/min; 3/16: 1830 RPM, 1.7 in/min; 1/4: 1375 RPM, 1.5 in/min; 5/16: 1100 RPM, 1.7 in/min; 3/8: 915 RPM, 1.7 in/min; 1/2: 685 RPM, 1.5 in/min; 5/8: 550 RPM, 1.7 in/min; 3/4: 460 RPM, 1.7 in/min; 1: 345 RPM, 1.3 in/min",
+     "note": "OSG p.1402 prints 2,290 RPM / 0.1 in/min for the 0.015 in size in this column, but the next size (0.020 in) prints 17,175 RPM, so the 0.015 in figure looks like a catalog misprint (about 22,900 RPM would match). It is shown as printed; check it before you run a 0.015 in cutter. Printed speed and feed (verified): 0.015: 2290 RPM, 0.1 in/min; 0.02: 17175 RPM, 0.8 in/min; 0.03: 11450 RPM, 0.8 in/min; 3/64: 7330 RPM, 1.3 in/min; 1/16: 5495 RPM, 1.4 in/min; 5/64: 4395 RPM, 1.5 in/min; 1/8: 2750 RPM, 1.6 in/min; 5/32: 2200 RPM, 1.7 in/min; 3/16: 1830 RPM, 1.7 in/min; 1/4: 1375 RPM, 1.5 in/min; 5/16: 1100 RPM, 1.7 in/min; 3/8: 915 RPM, 1.7 in/min; 1/2: 685 RPM, 1.5 in/min; 5/8: 550 RPM, 1.7 in/min; 3/4: 460 RPM, 1.7 in/min; 1: 345 RPM, 1.3 in/min",
      "source": {
       "kind": "catalog",
       "manufacturer": "OSG USA",
