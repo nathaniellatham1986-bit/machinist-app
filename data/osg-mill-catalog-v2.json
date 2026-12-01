@@ -24956,6 +24956,714 @@
        }
       }
      }
+    },
+    {
+     "label": "Side Milling \u00b7 Hardened Steels \u00b7 45-55 HRC",
+     "coolant": null,
+     "sfm": {
+      "unit": "ft/min",
+      "value": 145
+     },
+     "table": "Side Milling 1, column 2",
+     "status": "verified",
+     "note": "Feed printed as in/min with RPM per diameter (see source notes); flute count not unique on page, so no chip load derived.",
+     "source": {
+      "kind": "catalog",
+      "manufacturer": "OSG USA",
+      "catalog": "OSG Tooling Solutions Product Catalog (technical pages)",
+      "edition": "2024 catalog (PDF CreationDate 2024-01-02)",
+      "url": "https://osgtool.com/content/literature/8002024CA/ToolingSolutionsProductCatalogVol1.pdf#page=1350",
+      "page": "1350 (PDF p.1350)",
+      "retrieved": "2026-10-23",
+      "notes": "Printed RPM and feed (in/min) per diameter, as printed (metric sizes stored in printed block as inch keys): 3mm: 4,780          14.6; 0.125\": 4,427          14.4; 4mm: 3,580          14.6; 0.1875\": 2,952          14.4; 5mm: 2,870          14.6; 6mm: 2,390          22.0; 0.25\": 2,214          21.6; 0.3125\": 1,771          21.6; 8mm: 1,790          22.0; 0.375\": 1,476          21.6; 10mm: 1,430          22.0; 12mm: 1,190          22.0; 0.5\": 1,107          21.6 | Page notes: 1. Use a rigid and precise machine and holder. 2. When chattering occurs, reduce the speed and feed simultaneously. 3. Use an air blow or a suitable cutting fluid with high smoke retardant properties."
+     },
+     "iso": "P",
+     "printed": {
+      "unit": "in",
+      "byDiameter": {
+       "0.1181": {
+        "rpm": 4780,
+        "tableFeed": {
+         "value": 14.6,
+         "unit": "ipm"
+        }
+       },
+       "0.1250": {
+        "rpm": 4427,
+        "tableFeed": {
+         "value": 14.4,
+         "unit": "ipm"
+        }
+       },
+       "0.1575": {
+        "rpm": 3580,
+        "tableFeed": {
+         "value": 14.6,
+         "unit": "ipm"
+        }
+       },
+       "0.1875": {
+        "rpm": 2952,
+        "tableFeed": {
+         "value": 14.4,
+         "unit": "ipm"
+        }
+       },
+       "0.1969": {
+        "rpm": 2870,
+        "tableFeed": {
+         "value": 14.6,
+         "unit": "ipm"
+        }
+       },
+       "0.2362": {
+        "rpm": 2390,
+        "tableFeed": {
+         "value": 22.0,
+         "unit": "ipm"
+        }
+       },
+       "0.2500": {
+        "rpm": 2214,
+        "tableFeed": {
+         "value": 21.6,
+         "unit": "ipm"
+        }
+       },
+       "0.3125": {
+        "rpm": 1771,
+        "tableFeed": {
+         "value": 21.6,
+         "unit": "ipm"
+        }
+       },
+       "0.3150": {
+        "rpm": 1790,
+        "tableFeed": {
+         "value": 22.0,
+         "unit": "ipm"
+        }
+       },
+       "0.3750": {
+        "rpm": 1476,
+        "tableFeed": {
+         "value": 21.6,
+         "unit": "ipm"
+        }
+       },
+       "0.3937": {
+        "rpm": 1430,
+        "tableFeed": {
+         "value": 22.0,
+         "unit": "ipm"
+        }
+       },
+       "0.4724": {
+        "rpm": 1190,
+        "tableFeed": {
+         "value": 22.0,
+         "unit": "ipm"
+        }
+       },
+       "0.5000": {
+        "rpm": 1107,
+        "tableFeed": {
+         "value": 21.6,
+         "unit": "ipm"
+        }
+       }
+      }
+     }
+    },
+    {
+     "label": "Side Milling \u00b7 Hardened Steels \u00b7 45-55 HRC",
+     "coolant": null,
+     "sfm": {
+      "unit": "ft/min",
+      "value": 145
+     },
+     "table": "Side Milling 1, column 2",
+     "status": "verified",
+     "note": "Feed printed as in/min with RPM per diameter (see source notes); flute count not unique on page, so no chip load derived.",
+     "source": {
+      "kind": "catalog",
+      "manufacturer": "OSG USA",
+      "catalog": "OSG Tooling Solutions Product Catalog (technical pages)",
+      "edition": "2024 catalog (PDF CreationDate 2024-01-02)",
+      "url": "https://osgtool.com/content/literature/8002024CA/ToolingSolutionsProductCatalogVol1.pdf#page=1350",
+      "page": "1350 (PDF p.1350)",
+      "retrieved": "2026-10-23",
+      "notes": "Printed RPM and feed (in/min) per diameter, as printed (metric sizes stored in printed block as inch keys): 3mm: 4,780          14.6; 0.125\": 4,427          14.4; 4mm: 3,580          14.6; 0.1875\": 2,952          14.4; 5mm: 2,870          14.6; 6mm: 2,390          22.0; 0.25\": 2,214          21.6; 0.3125\": 1,771          21.6; 8mm: 1,790          22.0; 0.375\": 1,476          21.6; 10mm: 1,430          22.0; 12mm: 1,190          22.0; 0.5\": 1,107          21.6 | Page notes: 1. Use a rigid and precise machine and holder. 2. When chattering occurs, reduce the speed and feed simultaneously. 3. Use an air blow or a suitable cutting fluid with high smoke retardant properties."
+     },
+     "iso": "H",
+     "printed": {
+      "unit": "in",
+      "byDiameter": {
+       "0.1181": {
+        "rpm": 4780,
+        "tableFeed": {
+         "value": 14.6,
+         "unit": "ipm"
+        }
+       },
+       "0.1250": {
+        "rpm": 4427,
+        "tableFeed": {
+         "value": 14.4,
+         "unit": "ipm"
+        }
+       },
+       "0.1575": {
+        "rpm": 3580,
+        "tableFeed": {
+         "value": 14.6,
+         "unit": "ipm"
+        }
+       },
+       "0.1875": {
+        "rpm": 2952,
+        "tableFeed": {
+         "value": 14.4,
+         "unit": "ipm"
+        }
+       },
+       "0.1969": {
+        "rpm": 2870,
+        "tableFeed": {
+         "value": 14.6,
+         "unit": "ipm"
+        }
+       },
+       "0.2362": {
+        "rpm": 2390,
+        "tableFeed": {
+         "value": 22.0,
+         "unit": "ipm"
+        }
+       },
+       "0.2500": {
+        "rpm": 2214,
+        "tableFeed": {
+         "value": 21.6,
+         "unit": "ipm"
+        }
+       },
+       "0.3125": {
+        "rpm": 1771,
+        "tableFeed": {
+         "value": 21.6,
+         "unit": "ipm"
+        }
+       },
+       "0.3150": {
+        "rpm": 1790,
+        "tableFeed": {
+         "value": 22.0,
+         "unit": "ipm"
+        }
+       },
+       "0.3750": {
+        "rpm": 1476,
+        "tableFeed": {
+         "value": 21.6,
+         "unit": "ipm"
+        }
+       },
+       "0.3937": {
+        "rpm": 1430,
+        "tableFeed": {
+         "value": 22.0,
+         "unit": "ipm"
+        }
+       },
+       "0.4724": {
+        "rpm": 1190,
+        "tableFeed": {
+         "value": 22.0,
+         "unit": "ipm"
+        }
+       },
+       "0.5000": {
+        "rpm": 1107,
+        "tableFeed": {
+         "value": 21.6,
+         "unit": "ipm"
+        }
+       }
+      }
+     }
+    },
+    {
+     "label": "Side Milling \u00b7 Hardened Steels \u00b7 55-62 HRC",
+     "coolant": null,
+     "sfm": {
+      "unit": "ft/min",
+      "value": 100
+     },
+     "table": "Side Milling 1, column 3",
+     "status": "verified",
+     "note": "Feed printed as in/min with RPM per diameter (see source notes); flute count not unique on page, so no chip load derived.",
+     "source": {
+      "kind": "catalog",
+      "manufacturer": "OSG USA",
+      "catalog": "OSG Tooling Solutions Product Catalog (technical pages)",
+      "edition": "2024 catalog (PDF CreationDate 2024-01-02)",
+      "url": "https://osgtool.com/content/literature/8002024CA/ToolingSolutionsProductCatalogVol1.pdf#page=1350",
+      "page": "1350 (PDF p.1350)",
+      "retrieved": "2026-10-23",
+      "notes": "Printed RPM and feed (in/min) per diameter, as printed (metric sizes stored in printed block as inch keys): 3mm: 3,180          6.7; 0.125\": 3,053          6.9; 4mm: 2,390          6.7; 0.1875\": 2,036          6.9; 5mm: 1,910          6.7; 6mm: 1,590          10.2; 0.25\": 1,527          10.3; 0.3125\": 1,221          10.3; 8mm: 1,190          10.2; 0.375\": 1,018          10.3; 10mm: 960          10.2; 12mm: 800          10.2; 0.5\": 763          10.3 | Page notes: 1. Use a rigid and precise machine and holder. 2. When chattering occurs, reduce the speed and feed simultaneously. 3. Use an air blow or a suitable cutting fluid with high smoke retardant properties."
+     },
+     "iso": "P",
+     "printed": {
+      "unit": "in",
+      "byDiameter": {
+       "0.1181": {
+        "rpm": 3180,
+        "tableFeed": {
+         "value": 6.7,
+         "unit": "ipm"
+        }
+       },
+       "0.1250": {
+        "rpm": 3053,
+        "tableFeed": {
+         "value": 6.9,
+         "unit": "ipm"
+        }
+       },
+       "0.1575": {
+        "rpm": 2390,
+        "tableFeed": {
+         "value": 6.7,
+         "unit": "ipm"
+        }
+       },
+       "0.1875": {
+        "rpm": 2036,
+        "tableFeed": {
+         "value": 6.9,
+         "unit": "ipm"
+        }
+       },
+       "0.1969": {
+        "rpm": 1910,
+        "tableFeed": {
+         "value": 6.7,
+         "unit": "ipm"
+        }
+       },
+       "0.2362": {
+        "rpm": 1590,
+        "tableFeed": {
+         "value": 10.2,
+         "unit": "ipm"
+        }
+       },
+       "0.2500": {
+        "rpm": 1527,
+        "tableFeed": {
+         "value": 10.3,
+         "unit": "ipm"
+        }
+       },
+       "0.3125": {
+        "rpm": 1221,
+        "tableFeed": {
+         "value": 10.3,
+         "unit": "ipm"
+        }
+       },
+       "0.3150": {
+        "rpm": 1190,
+        "tableFeed": {
+         "value": 10.2,
+         "unit": "ipm"
+        }
+       },
+       "0.3750": {
+        "rpm": 1018,
+        "tableFeed": {
+         "value": 10.3,
+         "unit": "ipm"
+        }
+       },
+       "0.3937": {
+        "rpm": 960,
+        "tableFeed": {
+         "value": 10.2,
+         "unit": "ipm"
+        }
+       },
+       "0.4724": {
+        "rpm": 800,
+        "tableFeed": {
+         "value": 10.2,
+         "unit": "ipm"
+        }
+       },
+       "0.5000": {
+        "rpm": 763,
+        "tableFeed": {
+         "value": 10.3,
+         "unit": "ipm"
+        }
+       }
+      }
+     }
+    },
+    {
+     "label": "Side Milling \u00b7 Hardened Steels \u00b7 55-62 HRC",
+     "coolant": null,
+     "sfm": {
+      "unit": "ft/min",
+      "value": 100
+     },
+     "table": "Side Milling 1, column 3",
+     "status": "verified",
+     "note": "Feed printed as in/min with RPM per diameter (see source notes); flute count not unique on page, so no chip load derived.",
+     "source": {
+      "kind": "catalog",
+      "manufacturer": "OSG USA",
+      "catalog": "OSG Tooling Solutions Product Catalog (technical pages)",
+      "edition": "2024 catalog (PDF CreationDate 2024-01-02)",
+      "url": "https://osgtool.com/content/literature/8002024CA/ToolingSolutionsProductCatalogVol1.pdf#page=1350",
+      "page": "1350 (PDF p.1350)",
+      "retrieved": "2026-10-23",
+      "notes": "Printed RPM and feed (in/min) per diameter, as printed (metric sizes stored in printed block as inch keys): 3mm: 3,180          6.7; 0.125\": 3,053          6.9; 4mm: 2,390          6.7; 0.1875\": 2,036          6.9; 5mm: 1,910          6.7; 6mm: 1,590          10.2; 0.25\": 1,527          10.3; 0.3125\": 1,221          10.3; 8mm: 1,190          10.2; 0.375\": 1,018          10.3; 10mm: 960          10.2; 12mm: 800          10.2; 0.5\": 763          10.3 | Page notes: 1. Use a rigid and precise machine and holder. 2. When chattering occurs, reduce the speed and feed simultaneously. 3. Use an air blow or a suitable cutting fluid with high smoke retardant properties."
+     },
+     "iso": "H",
+     "printed": {
+      "unit": "in",
+      "byDiameter": {
+       "0.1181": {
+        "rpm": 3180,
+        "tableFeed": {
+         "value": 6.7,
+         "unit": "ipm"
+        }
+       },
+       "0.1250": {
+        "rpm": 3053,
+        "tableFeed": {
+         "value": 6.9,
+         "unit": "ipm"
+        }
+       },
+       "0.1575": {
+        "rpm": 2390,
+        "tableFeed": {
+         "value": 6.7,
+         "unit": "ipm"
+        }
+       },
+       "0.1875": {
+        "rpm": 2036,
+        "tableFeed": {
+         "value": 6.9,
+         "unit": "ipm"
+        }
+       },
+       "0.1969": {
+        "rpm": 1910,
+        "tableFeed": {
+         "value": 6.7,
+         "unit": "ipm"
+        }
+       },
+       "0.2362": {
+        "rpm": 1590,
+        "tableFeed": {
+         "value": 10.2,
+         "unit": "ipm"
+        }
+       },
+       "0.2500": {
+        "rpm": 1527,
+        "tableFeed": {
+         "value": 10.3,
+         "unit": "ipm"
+        }
+       },
+       "0.3125": {
+        "rpm": 1221,
+        "tableFeed": {
+         "value": 10.3,
+         "unit": "ipm"
+        }
+       },
+       "0.3150": {
+        "rpm": 1190,
+        "tableFeed": {
+         "value": 10.2,
+         "unit": "ipm"
+        }
+       },
+       "0.3750": {
+        "rpm": 1018,
+        "tableFeed": {
+         "value": 10.3,
+         "unit": "ipm"
+        }
+       },
+       "0.3937": {
+        "rpm": 960,
+        "tableFeed": {
+         "value": 10.2,
+         "unit": "ipm"
+        }
+       },
+       "0.4724": {
+        "rpm": 800,
+        "tableFeed": {
+         "value": 10.2,
+         "unit": "ipm"
+        }
+       },
+       "0.5000": {
+        "rpm": 763,
+        "tableFeed": {
+         "value": 10.3,
+         "unit": "ipm"
+        }
+       }
+      }
+     }
+    },
+    {
+     "label": "Side Milling \u00b7 Hardened Steels \u00b7 66-70 HRC",
+     "coolant": null,
+     "sfm": {
+      "unit": "ft/min",
+      "value": 50
+     },
+     "table": "Side Milling 1, column 5",
+     "status": "verified",
+     "note": "Feed printed as in/min with RPM per diameter (see source notes); flute count not unique on page, so no chip load derived.",
+     "source": {
+      "kind": "catalog",
+      "manufacturer": "OSG USA",
+      "catalog": "OSG Tooling Solutions Product Catalog (technical pages)",
+      "edition": "2024 catalog (PDF CreationDate 2024-01-02)",
+      "url": "https://osgtool.com/content/literature/8002024CA/ToolingSolutionsProductCatalogVol1.pdf#page=1350",
+      "page": "1350 (PDF p.1350)",
+      "retrieved": "2026-10-23",
+      "notes": "Printed RPM and feed (in/min) per diameter, as printed (metric sizes stored in printed block as inch keys): 3mm: 1,590          2.4; 0.125\": 1,527          2.4; 4mm: 1,190          2.4; 0.1875\": 1,018          2.4; 5mm: 960          2.4; 6mm: 800          3.5; 0.25\": 763          3.5; 0.3125\": 611          3.5; 8mm: 600          3.5; 0.375\": 509          3.5; 10mm: 480          3.5; 12mm: 400          3.5; 0.5\": 382          3.5 | Page notes: 1. Use a rigid and precise machine and holder. 2. When chattering occurs, reduce the speed and feed simultaneously. 3. Use an air blow or a suitable cutting fluid with high smoke retardant properties."
+     },
+     "iso": "P",
+     "printed": {
+      "unit": "in",
+      "byDiameter": {
+       "0.1181": {
+        "rpm": 1590,
+        "tableFeed": {
+         "value": 2.4,
+         "unit": "ipm"
+        }
+       },
+       "0.1250": {
+        "rpm": 1527,
+        "tableFeed": {
+         "value": 2.4,
+         "unit": "ipm"
+        }
+       },
+       "0.1575": {
+        "rpm": 1190,
+        "tableFeed": {
+         "value": 2.4,
+         "unit": "ipm"
+        }
+       },
+       "0.1875": {
+        "rpm": 1018,
+        "tableFeed": {
+         "value": 2.4,
+         "unit": "ipm"
+        }
+       },
+       "0.1969": {
+        "rpm": 960,
+        "tableFeed": {
+         "value": 2.4,
+         "unit": "ipm"
+        }
+       },
+       "0.2362": {
+        "rpm": 800,
+        "tableFeed": {
+         "value": 3.5,
+         "unit": "ipm"
+        }
+       },
+       "0.2500": {
+        "rpm": 763,
+        "tableFeed": {
+         "value": 3.5,
+         "unit": "ipm"
+        }
+       },
+       "0.3125": {
+        "rpm": 611,
+        "tableFeed": {
+         "value": 3.5,
+         "unit": "ipm"
+        }
+       },
+       "0.3150": {
+        "rpm": 600,
+        "tableFeed": {
+         "value": 3.5,
+         "unit": "ipm"
+        }
+       },
+       "0.3750": {
+        "rpm": 509,
+        "tableFeed": {
+         "value": 3.5,
+         "unit": "ipm"
+        }
+       },
+       "0.3937": {
+        "rpm": 480,
+        "tableFeed": {
+         "value": 3.5,
+         "unit": "ipm"
+        }
+       },
+       "0.4724": {
+        "rpm": 400,
+        "tableFeed": {
+         "value": 3.5,
+         "unit": "ipm"
+        }
+       },
+       "0.5000": {
+        "rpm": 382,
+        "tableFeed": {
+         "value": 3.5,
+         "unit": "ipm"
+        }
+       }
+      }
+     }
+    },
+    {
+     "label": "Side Milling \u00b7 Hardened Steels \u00b7 66-70 HRC",
+     "coolant": null,
+     "sfm": {
+      "unit": "ft/min",
+      "value": 50
+     },
+     "table": "Side Milling 1, column 5",
+     "status": "verified",
+     "note": "Feed printed as in/min with RPM per diameter (see source notes); flute count not unique on page, so no chip load derived.",
+     "source": {
+      "kind": "catalog",
+      "manufacturer": "OSG USA",
+      "catalog": "OSG Tooling Solutions Product Catalog (technical pages)",
+      "edition": "2024 catalog (PDF CreationDate 2024-01-02)",
+      "url": "https://osgtool.com/content/literature/8002024CA/ToolingSolutionsProductCatalogVol1.pdf#page=1350",
+      "page": "1350 (PDF p.1350)",
+      "retrieved": "2026-10-23",
+      "notes": "Printed RPM and feed (in/min) per diameter, as printed (metric sizes stored in printed block as inch keys): 3mm: 1,590          2.4; 0.125\": 1,527          2.4; 4mm: 1,190          2.4; 0.1875\": 1,018          2.4; 5mm: 960          2.4; 6mm: 800          3.5; 0.25\": 763          3.5; 0.3125\": 611          3.5; 8mm: 600          3.5; 0.375\": 509          3.5; 10mm: 480          3.5; 12mm: 400          3.5; 0.5\": 382          3.5 | Page notes: 1. Use a rigid and precise machine and holder. 2. When chattering occurs, reduce the speed and feed simultaneously. 3. Use an air blow or a suitable cutting fluid with high smoke retardant properties."
+     },
+     "iso": "H",
+     "printed": {
+      "unit": "in",
+      "byDiameter": {
+       "0.1181": {
+        "rpm": 1590,
+        "tableFeed": {
+         "value": 2.4,
+         "unit": "ipm"
+        }
+       },
+       "0.1250": {
+        "rpm": 1527,
+        "tableFeed": {
+         "value": 2.4,
+         "unit": "ipm"
+        }
+       },
+       "0.1575": {
+        "rpm": 1190,
+        "tableFeed": {
+         "value": 2.4,
+         "unit": "ipm"
+        }
+       },
+       "0.1875": {
+        "rpm": 1018,
+        "tableFeed": {
+         "value": 2.4,
+         "unit": "ipm"
+        }
+       },
+       "0.1969": {
+        "rpm": 960,
+        "tableFeed": {
+         "value": 2.4,
+         "unit": "ipm"
+        }
+       },
+       "0.2362": {
+        "rpm": 800,
+        "tableFeed": {
+         "value": 3.5,
+         "unit": "ipm"
+        }
+       },
+       "0.2500": {
+        "rpm": 763,
+        "tableFeed": {
+         "value": 3.5,
+         "unit": "ipm"
+        }
+       },
+       "0.3125": {
+        "rpm": 611,
+        "tableFeed": {
+         "value": 3.5,
+         "unit": "ipm"
+        }
+       },
+       "0.3150": {
+        "rpm": 600,
+        "tableFeed": {
+         "value": 3.5,
+         "unit": "ipm"
+        }
+       },
+       "0.3750": {
+        "rpm": 509,
+        "tableFeed": {
+         "value": 3.5,
+         "unit": "ipm"
+        }
+       },
+       "0.3937": {
+        "rpm": 480,
+        "tableFeed": {
+         "value": 3.5,
+         "unit": "ipm"
+        }
+       },
+       "0.4724": {
+        "rpm": 400,
+        "tableFeed": {
+         "value": 3.5,
+         "unit": "ipm"
+        }
+       },
+       "0.5000": {
+        "rpm": 382,
+        "tableFeed": {
+         "value": 3.5,
+         "unit": "ipm"
+        }
+       }
+      }
+     }
     }
    ],
    "specs": {
