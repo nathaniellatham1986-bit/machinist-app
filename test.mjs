@@ -1045,6 +1045,14 @@ console.log('estimate tests ok');
       // HSS never takes a (faster) cobalt row unless the material asks (sibFirst, D2 only): ductile HSS stays on its ISO-K HSS rows.
       { const q = gq('mill', 'hss', 'ductile-iron', 0.5); assert.doesNotMatch(q.text, /HSS-Co \(cobalt\) row for it used/); assert.ok(q.sfm <= 120); }
     }
+    // Ductile iron: Guhring prints it as "Spheroidal graphite iron" — that row names ductile (was the ISO-K "Cast iron" row).
+    { const { matchMat } = await import('./calc.js'); assert.equal(matchMat(g('ductile-iron'), { label: 'Spheroidal graphite iron and malleable cast iron (HRC < 23, BHN < 242)', iso: 'K' }), 'named');
+      assert.notEqual(matchMat(g('gray-iron'), { label: 'Spheroidal graphite iron and malleable cast iron (HRC < 23, BHN < 242)', iso: 'K' }), 'named');
+      for (const sub of ['hss', 'cobalt', 'carbide']) for (const d of [0.125, 0.25, 0.5]) { const q = gq('drill', sub, 'ductile-iron', d), n = `ductile ${sub} ${d}`; assert.ok(q && !q.group, n + ': ' + q.text); }
+      { const q = gq('drill', 'hss', 'ductile-iron', 0.125); assert.equal(Math.round(q.sfm), 65); assert.equal(q.fpt, 0.004); assert.match(q.text, /Spheroidal graphite/); } // Guhring 235: 65 SFM, 1/8 .0040
+      { const q = gq('drill', 'carbide', 'ductile-iron', 0.25); assert.equal(Math.round(q.sfm), 260); assert.equal(q.fpt, 0.008); assert.match(q.text, /6068/); } // Guhring 6068: 260 SFM (<354 BHN), 1/4 .0080
+      { const q = gq('drill', 'carbide', 'ductile-iron', 0.25, { coat: 'altin' }); assert.equal(Math.round(q.sfm), 425); assert.equal(q.fpt, 0.01); assert.match(q.text, /5499/); } // Guhring 5499: 425, 1/4 .0100 (<354 BHN)
+    }
     // Brass C360: every no-brand card is a brass / free-cutting copper row from the maker's own chart, never aluminum, magnesium or the ISO-N group.
     { const { matTier } = await import('./fallback.js'); const br = g('brass-c360');
       for (const [mode, subs, ds] of [['mill', ['hss', 'cobalt', 'carbide'], [0.125, 0.25, 0.5, 1]], ['drill', ['hss', 'cobalt', 'carbide'], [0.125, 0.25, 0.5, 0.75]], ['tap', ['hss'], [0.25]]])
