@@ -897,7 +897,7 @@ console.log('estimate tests ok');
     const t304 = gq('turn', 'carbide', 'ss304', 3, { ap: 0.04 }), tap = gq('tap', 'hss', 'p-mild', 0.25, { pitch: 0.05 });
     assert.ok(t304.rpm > 0 && t304.fpt > 0 && t304.ipm > 0, 'turn 304 ' + JSON.stringify(t304));
     assert.ok(tap.rpm > 0 && tap.fpt === 0.05 && tap.ipm > 0, 'tap 1/4-20 ' + JSON.stringify(tap));
-    assert.match(gq('drill', 'cobalt', 'ss304', 0.25).caution, /Coated-tool number/); // only coated cobalt rows printed for 304
+    { const c304 = gq('drill', 'cobalt', 'ss304', 0.25); assert.ok(!/Coated-tool number/.test(c304.caution || '')); assert.match(c304.text, /uncoated HSS row for it used/); } // only coated cobalt rows printed for 304: uncoated HSS row used instead (ME, Dec 1)
     const d15 = gq('drill', 'hss', 'p-mild', 15 / 64);
     assert.doesNotMatch(d15.text, /\balloy/i, 'mild-steel drill used an alloy row: ' + d15.text); // "Unalloyed" rows are mild steel
     // Generic pick fix (ME): one printed row near the middle, low-end speed, middle chip load, no light/ball/derived rows.
@@ -1177,3 +1177,12 @@ console.log('estimate tests ok');
   assert.match(src, /else if \(!slot && ENG\.slotAe\) \{ if \(ENG\.ae !== 'yours'\) \{ frac\.ae = 0\.25;/);
   assert.match(src, /The row used is printed for slotting/);
   console.log('generic slot tests pass'); }
+{ // Uncoated cobalt drill never takes a coated speed (ME test, Dec 1): 304 had only TiN/AM200 T-A spade-insert cobalt rows (75 SFM); now Guhring 390/501 uncoated HSS p.1 (30 SFM), labeled.
+  const { genericQuote } = await import('./fallback.js');
+  const base = JSON.parse(fs.readFileSync('data/_baseline.json', 'utf8')), mats = JSON.parse(fs.readFileSync('data/materials.json', 'utf8')).materials, g = id => mats.find(m => m.id === id);
+  const q = genericQuote({ baseline: base, mode: 'drill', kind: 'Drill', sub: 'cobalt', coat: 'uncoated', d: 0.5, z: 2, iso: 'M', mat: g('ss304') });
+  assert.ok(q && !q.group); assert.equal(q.sfm, 30); assert.equal(q.fpt, 0.0065); assert.match(q.text, /Guhring/); assert.match(q.text, /No uncoated cobalt row printed for this material \(only coated ones\); uncoated HSS row for it used/);
+  assert.ok(!q.caution || !/Coated-tool number/.test(q.caution));
+  for (const m of mats) for (const mode of ['drill', 'mill']) for (const d of [0.125, 0.25, 0.5, 1]) { const x = genericQuote({ baseline: base, mode, kind: mode === 'drill' ? 'Drill' : 'End mill', sub: 'cobalt', coat: 'uncoated', d, z: mode === 'drill' ? 2 : 4, iso: m.iso, mat: m, ae: d / 4, ap: d });
+    if (x && x.caution) assert.doesNotMatch(x.caution, /Coated-tool number/, `${mode} ${m.id} ${d}`); }
+  console.log('uncoated cobalt drill tests pass'); }

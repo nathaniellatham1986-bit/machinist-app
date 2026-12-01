@@ -473,6 +473,11 @@ export function genericQuote({ baseline, mode, kind, sub = 'hss', coat = 'uncoat
   // (Inconel cobalt was a titanium row, 1045 cobalt a <0.25%C row, gray-iron cobalt a malleable-iron row). D2 (sibFirst) also swaps HSS -> cobalt.
   const SIB = { hss: ['cobalt', 'No plain HSS row printed for this material; HSS-Co (cobalt) row for it used'], cobalt: ['hss', 'No cobalt row printed for this material; plain HSS row for it used'] };
   if (hit?.group && mat && (mode === 'mill' || mode === 'drill') && (useSub === 'cobalt' || (mat.sibFirst && SIB[useSub]))) { const sib = genericCell(baseline, { ...q, subs: [SIB[useSub][0]] }, mat); if (sib && !sib.group) { hit = sib; subNote = SIB[useSub][1]; } }
+  // Uncoated cobalt never takes a coated speed (ME test, Dec 1: 1/2 in uncoated cobalt drill in 304 got a TiN spade-insert row). When the only cobalt row is coated
+  // and an uncoated plain-HSS row is printed for this material, use that (slower, labeled). Otherwise the coated row stays with the yellow caution.
+  if (hit && !hit.group && mat && (mode === 'mill' || mode === 'drill') && useSub === 'cobalt' && useCoat === 'uncoated' && hit.c.sub === 'cobalt' && COATED(hit.c.coat)) {
+    const sib = genericCell(baseline, { ...q, subs: ['hss'] }, mat);
+    if (sib && !sib.group && !COATED(sib.c.coat)) { hit = sib; subNote = 'No uncoated cobalt row printed for this material (only coated ones); uncoated HSS row for it used'; } }
   if (!hit) return null;
   const c = hit.c;
   let fpt = mode === 'tap' ? (pitch ?? null) : c.feed, at = c.at, colNote = '';
