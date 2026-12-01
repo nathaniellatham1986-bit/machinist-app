@@ -14952,7 +14952,8 @@
      "coolant": null,
      "sfm": {
       "unit": "ft/min",
-      "value": 30
+      "min": 74,
+      "max": 77
      },
      "table": "General Drilling Operations 2, column 5",
      "status": "derived",
@@ -14989,9 +14990,10 @@
       "page": "333 (PDF p.333)",
       "retrieved": "2026-10-23",
       "notes": "Printed RPM and feed per diameter: 0.5mm: 15,000         0.0002; 1mm: 7,250          0.0004; 1.5mm: 4,800      0.0005 - 0.0013; 2mm: 3,600      0.0012 - 0.0015; 2.5mm: 3,000      0.0014 - 0.0017; 3mm: 2,400      0.0016 - 0.0018 | Page notes: 1. Please use in a machine with precise spindle rotation. Tight clamping is critical. 2. The indicated feeds and speeds are for drilling with water-soluble fluid. 3. Please use water-soluble high density fluid (less than 20 times dilution). 4. These tables are applicable for less than 3xD deep drilling operations.",
-      "derivation": "feed values as printed; metric diameter keys converted to inches (mm/25.4) because the feed is printed in inches"
+      "derivation": "feed values as printed; metric diameter keys converted to inches (mm/25.4) because the feed is printed in inches; sfm 74-77 derived from printed RPM x diameter (RPM x pi x D / 12): 15000 RPM at 0.5 mm = 77, 7250 at 1 mm = 75, 4800 at 1.5 mm = 74, 3600 at 2 mm = 74, 3000 at 2.5 mm = 77, 2400 at 3 mm = 74 SFM, because the printed speed cell reads '30 HRC' (not a speed)"
      },
-     "iso": "S"
+     "iso": "S",
+     "note": "OSG p.333 prints \"30 HRC\" in this column's Drilling Speed cell, which is not a speed. SFM is worked out from OSG's printed RPM column (15,000 RPM at 0.5 mm down to 2,400 RPM at 3 mm = 74-77 SFM); feeds are as printed."
     }
    ]
   },
@@ -26066,7 +26068,7 @@
      "sourceGroup": "General Drilling Operations \u00b7 Alloy Steels 4140, 4340"
     },
     {
-     "label": "General Drilling Operations \u00b7 Tool Steels 300SUS, 400SUS",
+     "label": "General Drilling Operations \u00b7 Stainless Steels 300SUS, 400SUS",
      "coolant": null,
      "sfm": {
       "unit": "ft/min",
@@ -26118,7 +26120,7 @@
      "iso": "P"
     },
     {
-     "label": "General Drilling Operations \u00b7 Tool Steels 300SUS, 400SUS",
+     "label": "General Drilling Operations \u00b7 Stainless Steels 300SUS, 400SUS",
      "coolant": null,
      "sfm": {
       "unit": "ft/min",
@@ -26170,7 +26172,7 @@
      "iso": "M"
     },
     {
-     "label": "General Drilling Operations \u00b7 Tool Steels 300SUS, 400SUS",
+     "label": "General Drilling Operations \u00b7 Stainless Steels 300SUS, 400SUS",
      "coolant": null,
      "sfm": {
       "unit": "ft/min",
@@ -26235,7 +26237,7 @@
      "iso": "P"
     },
     {
-     "label": "General Drilling Operations \u00b7 Tool Steels 300SUS, 400SUS",
+     "label": "General Drilling Operations \u00b7 Stainless Steels 300SUS, 400SUS",
      "coolant": null,
      "sfm": {
       "unit": "ft/min",
@@ -26988,7 +26990,11 @@
     {
      "label": "General Drilling Operations \u00b7 Hardened Steel 33-43 HRC",
      "coolant": null,
-     "sfm": null,
+     "sfm": {
+      "unit": "ft/min",
+      "min": 40,
+      "max": 60
+     },
      "table": "General Drilling Operations 2, column 5",
      "status": "verified",
      "feed": {
@@ -27032,7 +27038,11 @@
     {
      "label": "General Drilling Operations \u00b7 Hardened Steel 33-43 HRC",
      "coolant": null,
-     "sfm": null,
+     "sfm": {
+      "unit": "ft/min",
+      "min": 40,
+      "max": 60
+     },
      "table": "General Drilling Operations 2, column 5",
      "status": "verified",
      "feed": {
@@ -27076,7 +27086,11 @@
     {
      "label": "General Drilling Operations \u00b7 Hardened Steel 33-43 HRC",
      "coolant": null,
-     "sfm": null,
+     "sfm": {
+      "unit": "ft/min",
+      "min": 40,
+      "max": 60
+     },
      "table": "General Drilling Operations 2, column 5",
      "status": "derived",
      "feed": {
@@ -27137,7 +27151,11 @@
     {
      "label": "General Drilling Operations \u00b7 Hardened Steel 33-43 HRC",
      "coolant": null,
-     "sfm": null,
+     "sfm": {
+      "unit": "ft/min",
+      "min": 40,
+      "max": 60
+     },
      "table": "General Drilling Operations 2, column 5",
      "status": "derived",
      "feed": {
@@ -27194,6 +27212,123 @@
       "derivation": "feed values as printed; metric diameter keys converted to inches (mm/25.4) because the feed is printed in inches"
      },
      "iso": "H"
+    },
+    {
+     "label": "General Drilling Operations \u00b7 Tool Steels D2, H13",
+     "coolant": null,
+     "sfm": {
+      "unit": "ft/min",
+      "min": 25,
+      "max": 40
+     },
+     "table": "General Drilling Operations 1, column 4",
+     "status": "verified",
+     "feed": {
+      "kind": "ipr",
+      "unit": "in",
+      "byDiameter": {
+       "0.125": {
+        "min": 0.004,
+        "max": 0.005
+       },
+       "0.25": {
+        "min": 0.005,
+        "max": 0.007
+       },
+       "0.375": {
+        "min": 0.008,
+        "max": 0.011
+       },
+       "0.5": {
+        "min": 0.01,
+        "max": 0.013
+       },
+       "0.625": {
+        "min": 0.011,
+        "max": 0.014
+       },
+       "0.75": {
+        "min": 0.013,
+        "max": 0.016
+       }
+      }
+     },
+     "source": {
+      "kind": "catalog",
+      "manufacturer": "OSG USA",
+      "catalog": "OSG Tooling Solutions Product Catalog (technical pages)",
+      "edition": "2024 catalog (PDF CreationDate 2024-01-02)",
+      "url": "https://osgtool.com/content/literature/8002024CA/ToolingSolutionsProductCatalogVol1.pdf#page=352",
+      "page": "352 (PDF p.352)",
+      "retrieved": "2026-10-23",
+      "notes": "Printed RPM and feed per diameter: 5/64\": 1,590            0.002-0.004; 2mm: 1,570            0.002-0.004; 3/32\": 1,320            0.003-0.004; 3mm: 1,050            0.004-0.005; 1/8\": 990            0.004-0.005; 4mm: 790            0.004-0.006; 3/16\": 660            0.005-0.007; 6mm: 530            0.005-0.007; 1/4\": 500            0.005-0.007; 8mm: 390            0.007-0.009; 3/8\": 330            0.008-0.011; 10mm: 320            0.008-0.011; 7/16\": 280            0.009-0.012; 12mm: 260            0.009-0.012; 1/2\": 250            0.010-0.013; 14mm: 230            0.011-0.014; 5/8\": 200            0.011-0.014; 18mm: 180            0.012-0.015; 3/4\": 170            0.013-0.016"
+     },
+     "iso": "P"
+    },
+    {
+     "label": "General Drilling Operations \u00b7 Tool Steels D2, H13",
+     "coolant": null,
+     "sfm": {
+      "unit": "ft/min",
+      "min": 25,
+      "max": 40
+     },
+     "table": "General Drilling Operations 1, column 4",
+     "status": "derived",
+     "feed": {
+      "kind": "ipr",
+      "unit": "in",
+      "byDiameter": {
+       "0.0787": {
+        "min": 0.002,
+        "max": 0.004
+       },
+       "0.1181": {
+        "min": 0.004,
+        "max": 0.005
+       },
+       "0.1575": {
+        "min": 0.004,
+        "max": 0.006
+       },
+       "0.2362": {
+        "min": 0.005,
+        "max": 0.007
+       },
+       "0.3150": {
+        "min": 0.007,
+        "max": 0.009
+       },
+       "0.3937": {
+        "min": 0.008,
+        "max": 0.011
+       },
+       "0.4724": {
+        "min": 0.009,
+        "max": 0.012
+       },
+       "0.5512": {
+        "min": 0.011,
+        "max": 0.014
+       },
+       "0.7087": {
+        "min": 0.012,
+        "max": 0.015
+       }
+      }
+     },
+     "source": {
+      "kind": "catalog",
+      "manufacturer": "OSG USA",
+      "catalog": "OSG Tooling Solutions Product Catalog (technical pages)",
+      "edition": "2024 catalog (PDF CreationDate 2024-01-02)",
+      "url": "https://osgtool.com/content/literature/8002024CA/ToolingSolutionsProductCatalogVol1.pdf#page=352",
+      "page": "352 (PDF p.352)",
+      "retrieved": "2026-10-23",
+      "notes": "Printed RPM and feed per diameter: 5/64\": 1,590            0.002-0.004; 2mm: 1,570            0.002-0.004; 3/32\": 1,320            0.003-0.004; 3mm: 1,050            0.004-0.005; 1/8\": 990            0.004-0.005; 4mm: 790            0.004-0.006; 3/16\": 660            0.005-0.007; 6mm: 530            0.005-0.007; 1/4\": 500            0.005-0.007; 8mm: 390            0.007-0.009; 3/8\": 330            0.008-0.011; 10mm: 320            0.008-0.011; 7/16\": 280            0.009-0.012; 12mm: 260            0.009-0.012; 1/2\": 250            0.010-0.013; 14mm: 230            0.011-0.014; 5/8\": 200            0.011-0.014; 18mm: 180            0.012-0.015; 3/4\": 170            0.013-0.016",
+      "derivation": "feed values as printed; metric diameter keys converted to inches (mm/25.4) because the feed is printed in inches"
+     },
+     "iso": "P"
     }
    ],
    "specs": {
