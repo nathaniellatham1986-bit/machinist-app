@@ -1027,6 +1027,33 @@ console.log('estimate tests ok');
         assert.ok(q && q.group, 'D2 with no D2 row should use the ISO-group fallback');
         assert.match(q.text, /Group number \(ISO P\)/);
         assert.doesNotMatch(q.text, /H13Maker|H13Only/); }
+      // D2 cobalt end mill: Hertel's plain-HSS D2 row (35 SFM), labeled, never the ISO-P low-alloy / 41xx roughing row (115-128 SFM).
+      for (const coat of ['uncoated', 'altin']) for (const d of [0.125, 0.5, 1]) { const q = gq('mill', 'cobalt', 'd2-ann', d, { coat });
+        assert.ok(q && !q.group, 'D2 cobalt group fallback ' + d); assert.match(q.text, /D2/); assert.match(q.text, /plain HSS row for it used/); assert.equal(Math.round(q.sfm), 35); assert.doesNotMatch(q.text, /41xx|WMG P2/); }
+      // D2 tap: the maker's die-steel line (nearest printed class, labeled), not the 1035/1045 row.
+      for (const coat of ['uncoated', 'altin']) { const q = gq('tap', 'hss', 'd2-ann', 0.25, { coat, pitch: 0.05 });
+        assert.match(q.text, /Die Steel/); assert.match(q.text, /Nearest printed class \(tool steel row\)/); assert.doesNotMatch(q.text, /1035|1045|Group number/); }
+      // Near rows never take H13/P20/mold lines.
+      const near = { label: 'Tool steel (H13, P20) · Slot', iso: 'P', sourceGroup: 'Tool steel (H13, P20)' }; assert.equal(matTier(d2a, near), null);
+      assert.equal(matTier(d2a, { label: 'Die Steel', iso: 'P', sourceGroup: 'Die Steel' }), 6);
+      // Only D2 takes the HSS<->cobalt sibling swap: Inconel cobalt stays on its own (cobalt) rows.
+      { const q = gq('mill', 'cobalt', 'in718', 0.5); assert.doesNotMatch(q.text, /plain HSS row for it used/); }
+    }
+    // Brass C360: every no-brand card is a brass / free-cutting copper row from the maker's own chart, never aluminum, magnesium or the ISO-N group.
+    { const { matTier } = await import('./fallback.js'); const br = g('brass-c360');
+      for (const [mode, subs, ds] of [['mill', ['hss', 'cobalt', 'carbide'], [0.125, 0.25, 0.5, 1]], ['drill', ['hss', 'cobalt', 'carbide'], [0.125, 0.25, 0.5, 0.75]], ['tap', ['hss'], [0.25]]])
+        for (const sub of subs) for (const coat of ['uncoated', 'altin']) for (const d of ds) { const q = gq(mode, sub, 'brass-c360', d, { coat, pitch: 0.05 }), n = `${mode} ${sub} ${coat} ${d}`;
+          assert.ok(q && q.sfm > 0, n); assert.doesNotMatch(q.text, /Group number/, n + ': ' + q.text);
+          assert.match(q.text, /row “[^”]*(brass|free-cutting copper)/i, n + ': ' + q.text); assert.doesNotMatch(q.text, /row “[^”]*(Magnesium|Cast Alum|Al cast|Al wrought|Wrought, Solution)/i, n + ': ' + q.text); }
+      // Printed values, hand-checked: Hertel brass slot 165-185 SFM .004-.005; Guhring 235 brass short-chipping 145 SFM, 1/4 in .0050; Guhring 5768 445 SFM .0070 at 6 mm; Kodiak M42 brass 131 SFM, 1/4 in .0043-.0068.
+      { const q = gq('mill', 'hss', 'brass-c360', 0.5); assert.equal(Math.round(q.sfm), 165); assert.equal(+q.fpt.toFixed(4), 0.0045); assert.match(q.text, /Hertel/); }
+      { const q = gq('drill', 'hss', 'brass-c360', 0.25); assert.equal(Math.round(q.sfm), 145); assert.equal(q.fpt, 0.005); assert.match(q.text, /Guhring Series 235/); }
+      { const q = gq('drill', 'carbide', 'brass-c360', 0.25); assert.equal(Math.round(q.sfm), 445); assert.equal(q.fpt, 0.007); assert.match(q.text, /5768/); }
+      { const q = gq('drill', 'cobalt', 'brass-c360', 0.25); assert.equal(Math.round(q.sfm), 131); assert.equal(+q.fpt.toFixed(5), 0.00555); assert.match(q.text, /Kodiak/); }
+      // Alloyed / hard / long-chip brass sits behind short-chip and free-cutting brass; bronze/copper-only rows are near rows only.
+      const sc = { label: 'Brass, short-chipping', iso: 'N', sourceGroup: 'Brass, short-chipping' }, al = { label: 'Copper: Brass Alloyed Cu+Al+Fe, Long Chipping', iso: 'N', sourceGroup: 'Copper: Brass Alloyed Cu+Al+Fe, Long Chipping' };
+      assert.ok(matTier(br, sc) < matTier(br, al)); assert.equal(matTier(br, { label: 'Bronze, short-chipping', iso: 'N', sourceGroup: 'Bronze, short-chipping' }), 6);
+      assert.equal(matTier(br, { label: 'Magnesium alloys', iso: 'N', sourceGroup: 'Magnesium alloys' }), null);
     }
     let n = 0;
     for (const m of mats) for (const [mode, subs, ds] of [['mill', ['hss', 'cobalt', 'carbide'], [0.125, 0.5, 1]], ['drill', ['hss', 'cobalt', 'carbide'], [0.125, 0.5]], ['turn', ['carbide'], [1, 3]], ['tap', ['hss'], [0.25]]])

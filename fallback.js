@@ -264,7 +264,14 @@ const rowBand = s => { const b = hardnessBand(s); if (b) return b; const m = Str
   if (!m) return null; const hb = hrcToHb(+m[2]); return /over|above/i.test(m[1]) ? [hb, 9999] : [0, hb]; };
 // How well a printed row fits an app material, lower is better: 0-1 names the grade, 2-3 names its class, 4-5 matches only by
 // printed hardness (odd = hardness window broader than the pick). null = it does not serve this material.
-export function matTier(m, c) {
+// Near match (no-brand numbers only): no row names the grade or its class, so a row from the closest printed class
+// (materials.json "near", minus "nearBad", printed hardness overlapping) stands in, labeled. Beats the whole-ISO-group number.
+const NEAR_TIER = 6;
+const nearTier = (m, c) => { if (!m?.near) return null; const s = rowBits(c), band = rowBand(s);
+  if (!new RegExp(m.near, 'i').test(s) || (m.nearBad && new RegExp(m.nearBad, 'i').test(s))) return null;
+  return m.hb && band && !(band[0] <= m.hb[1] && band[1] >= m.hb[0]) ? null : NEAR_TIER; };
+export function matTier(m, c) { const t = matTier0(m, c); return t != null ? t : nearTier(m, c); }
+function matTier0(m, c) {
   if (!m || !matchMat(m, c) || matBad(m, c)) return null;
   const s = rowBits(c), band = rowBand(s);
   if (m.hb && band && !(band[0] <= m.hb[1] && band[1] >= m.hb[0])) return null;
@@ -276,6 +283,8 @@ export function matTier(m, c) {
   if (m.hb && m.hb[1] <= 240 && !band && HT_WORDS.test(s)) return null; // annealed pick: never a hardened row
   // A heat-treated pick prefers rows printed for a closed window above annealed (an open "over Rc 32" is broad); an annealed pick prefers rows that stop near annealed.
   const broad = !m.hb ? 0 : m.hb[0] >= 250 ? (band && band[0] >= 200 && band[1] <= 1000 ? 0 : 1) : m.hb[1] <= 240 ? (band && band[1] <= 310 ? 0 : 1) : 0;
+  // C360 is free-cutting (short-chip) brass: alloyed/hard/long-chip brass rows sit behind short-chip and free-cutting rows.
+  if (m.id === 'brass-c360' && /alloyed|Cu\s*\+\s*Al|hard brass|long.?chip/i.test(s) && !/short.?chip|free.?cut/i.test(s)) return 3 + broad;
   if (m.id === 'p-med' && carbonBand(s) === 'low') return 2 + broad; // mixed 1018+1045 row: behind a dedicated medium-carbon line
   if (matchMat(m, c) === 'named') return broad;
   if (matPref(m.id, c, m) === 0) return 2 + broad;
@@ -429,7 +438,7 @@ export function genericCell(base, q, mat) {
   const score = c => diaPen(c) + coatPen(c.coat, q.coat) + q.subs.indexOf(c.sub || 'unspecified') * 10;
   const best = list => list.reduce((b, c) => { const s = score(c); return !b || s < b.s - 1e-9 || (Math.abs(s - b.s) < 1e-9 && c.sfm < b.c.sfm) ? { c, s } : b; }, null);
   const cells = base?.cells || [];
-  if (mat) { const hit = best(cells.filter(c => c.mat === mat.id && ok(c))); if (hit) return { c: hit.c, group: false }; }
+  if (mat) { const mine = cells.filter(c => c.mat === mat.id && ok(c)), hit = best(mine.filter(c => (c.tier ?? 0) < NEAR_TIER)) || best(mine); if (hit) return { c: hit.c, group: false }; }
   const hbOk = c => !mat?.hb || !c.hb || (c.hb[0] <= mat.hb[1] && c.hb[1] >= mat.hb[0]);
   const groupCells = cells.filter(c => !c.mat && c.iso === q.iso && ok(c));
   const hit = best(groupCells.filter(hbOk)) || best(groupCells);
@@ -459,6 +468,9 @@ export function genericQuote({ baseline, mode, kind, sub = 'hss', coat = 'uncoat
   const ALT = { hss: [['cobalt', 'No plain HSS row printed; HSS-Co (cobalt) row used']], cobalt: [['hss', 'No cobalt row printed; plain HSS row used']],
     carbide: [['cobalt', 'No carbide row printed; cobalt row used (slower than carbide)'], ['hss', 'No carbide row printed; HSS row used (slower than carbide)']] };
   if (mode === 'mill' || mode === 'drill') for (const [alt, note] of ALT[useSub] || []) { if (hit) break; hit = genericCell(baseline, { ...q, subs: [alt] }, mat); if (hit) subNote = note; }
+  // HSS <-> cobalt (materials with sibFirst, whose ISO group is a different class): the sibling's row printed for this material beats this substrate's whole-ISO-group number (D2 cobalt was a low-alloy-steel row at 3x the D2 speed).
+  const SIB = { hss: ['cobalt', 'No plain HSS row printed for this material; HSS-Co (cobalt) row for it used'], cobalt: ['hss', 'No cobalt row printed for this material; plain HSS row for it used'] };
+  if (hit?.group && mat?.sibFirst && (mode === 'mill' || mode === 'drill') && SIB[useSub]) { const sib = genericCell(baseline, { ...q, subs: [SIB[useSub][0]] }, mat); if (sib && !sib.group) { hit = sib; subNote = SIB[useSub][1]; } }
   if (!hit) return null;
   const c = hit.c;
   let fpt = mode === 'tap' ? (pitch ?? null) : c.feed, at = c.at, colNote = '';
@@ -499,7 +511,7 @@ export function genericQuote({ baseline, mode, kind, sub = 'hss', coat = 'uncoat
   else text = `Generic ${matWord} baseline`;
   if (coatNote) text += '. ' + coatNote;
   const short = String(mat?.name || '').replace(/\s*\(.*$/, '');
-  text += '. ' + (hit.group ? `Group number (ISO ${iso})${short ? `, not ${short}-specific` : ''}` : c.tier >= 4 ? `Matched by printed hardness, not a ${short} row` : `${short} row`);
+  text += '. ' + (hit.group ? `Group number (ISO ${iso})${short ? `, not ${short}-specific` : ''}` : c.tier >= NEAR_TIER ? `Nearest printed class (${mat.nearName}), not a ${short} row` : c.tier >= 4 ? `Matched by printed hardness, not a ${short} row` : `${short} row`);
   if (subNote) text += '. ' + subNote;
   const pg = pageNum(c.page);
   const rng = (a, b, d) => `${fmt(a, d)}–${fmt(b, d)}`;
