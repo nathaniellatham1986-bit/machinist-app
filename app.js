@@ -179,7 +179,7 @@ async function ensureFallback(t) {
   const other = SUM.filter(x => x.brand !== t.brand && x.mode === mode && kindOf(x) === kind && metal(x) && (!iso || (x.dataIsos || []).includes(iso) || (x.isos || []).includes(iso))).sort((a, b) => dist(a) - dist(b)).slice(0, 12);
   await Promise.all([...nearSame, ...other].map(x => ensure(x.key)));
 }
-function fillBrand() { let cur = $('brand').value; $('brand').length = 0; $('brand').add(new Option('Pick a brand', '')); $('brand').add(new Option('Generic / Unknown', GENERIC));
+function fillBrand() { let cur = $('brand').value; $('brand').length = 0; $('brand').add(new Option('Pick a brand', '')); if (mode !== 'bore') $('brand').add(new Option('Generic / Unknown', GENERIC)); // Bore has no generic baseline (ME test, Dec 1)
   const ok = new Set(inMode().map(t => t.brand)), m = matSel(), iso = m?.iso || $('iso').value;
   const brandNote = b => { if (!iso) return ''; const ts = inMode().filter(t => t.brand === b); if (!ts.length || ts.some(t => dataRank(t, m?.id, iso) < 2)) return ''; return sharedPartial(ts.map(t => noDataWhy(t, m?.id, iso))); };
   [...ok].sort().forEach(b => { const n = brandNote(b); $('brand').add(new Option(n ? `${b} — ${n}` : b, b)); });
