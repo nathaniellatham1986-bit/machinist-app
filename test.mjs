@@ -1271,3 +1271,21 @@ console.log('estimate tests ok');
   const at34 = genericQuote({ baseline: base, mode: 'mill', kind: 'End mill', sub: 'cobalt', coat: 'uncoated', d: 0.75, z: 4, iso: 'M', mat: g('ss304') });
   assert.equal(at34.series, 'Sine-Power E2F64 (4-flute)'); assert.equal(at34.sfm, 64); assert.equal(at34.fpt, 0.0025);
   console.log('YG-1 E2F64 1/8 in size-column tests pass', genericQuote({ baseline: base, mode: 'mill', kind: 'End mill', sub: 'cobalt', coat: 'uncoated', d: 0.125, z: 4, iso: 'M', mat: g('ss304') }).series); }
+
+{ // Harvey slitting saws (SF_SNA0000 p.1, SF_SFR p.1) print 1–4 in diameters and a constant IPT, but they are slitting saws, not end mills (ME, Dec 1). Generic end-mill cards must not use them.
+  const { genericQuote } = await import('./fallback.js');
+  const { kindOf } = await import('./calc.js');
+  const base = JSON.parse(fs.readFileSync('data/_baseline.json', 'utf8')), mats = JSON.parse(fs.readFileSync('data/materials.json', 'utf8')).materials, g = id => mats.find(m => m.id === id);
+  assert.equal(kindOf({ type: 'Slitting Saws - For Non-Ferrous Materials', series: 'SNAxxxx' }), 'Slitting saw');
+  assert.equal(kindOf({ type: 'Slitting Saws - Full Radius', series: 'SFRxxxx' }), 'Slitting saw');
+  assert.ok(!base.cells.some(c => /slitting.?saw/i.test(`${c.series} ${c.type || ''} ${c.brand}`)));
+  for (const [id, d] of [['plastic', 2], ['ss17-4ph', 2], ['plastic', 1], ['ss17-4ph', 1]]) {
+    const q = genericQuote({ baseline: base, mode: 'mill', kind: 'End mill', sub: 'carbide', coat: 'uncoated', d, z: 4, iso: g(id).iso, mat: g(id) });
+    assert.ok(q && q.sfm > 0, id + ' ' + d);
+    assert.doesNotMatch(`${q.brand} ${q.series}`, /Harvey Tool SN[A-G]|Harvey Tool SF[R]|SAKxxxx|SAHxxxx/i, id + ' ' + d + ' still on a slitting-saw series: ' + q.series);
+  }
+  const hss = genericQuote({ baseline: base, mode: 'mill', kind: 'End mill', sub: 'hss', coat: 'uncoated', d: 1, z: 4, iso: g('al6061').iso, mat: g('al6061') });
+  assert.match(hss.text, /Nearest printed size 1\/2"/);
+  const brass = genericQuote({ baseline: base, mode: 'mill', kind: 'End mill', sub: 'cobalt', coat: 'uncoated', d: 1, z: 4, iso: g('brass-c360').iso, mat: g('brass-c360') });
+  assert.equal(brass.sfm, 80); assert.equal(brass.fpt, 0.0056); assert.match(brass.series, /HSS-CO End Mills 2 Flute Standard/); assert.match(brass.text, /Mild Steels Brass Bronze/);
+  console.log('Harvey slitting-saw exclusion and nearest-size note tests pass', genericQuote({ baseline: base, mode: 'mill', kind: 'End mill', sub: 'carbide', coat: 'uncoated', d: 2, z: 4, iso: g('plastic').iso, mat: g('plastic') }).series); }
