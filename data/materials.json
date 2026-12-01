@@ -62,7 +62,7 @@
   {
    "id": "plastic",
    "iso": "O",
-   "name": "Plastics (acetal, nylon, PEEK…)",
+   "name": "Plastics (acetal, Delrin, nylon, PEEK…)",
    "named": "plastic|acetal|delrin|nylon|PEEK|acrylic|UHMW|polycarb|thermoplastic",
    "group": "plastic|acetal|delrin|nylon|PEEK|acrylic|UHMW|polycarb|thermoplastic"
   },
