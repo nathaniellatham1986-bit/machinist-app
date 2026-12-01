@@ -521,6 +521,9 @@ export function genericQuote({ baseline, mode, kind, sub = 'hss', coat = 'uncoat
   // ISO N without a named material can land on a brass/copper row (ME soft flag: 1/4 in HSS drill showed 130 SFM). That 130 is printed for brass on Guhring 235/245 p.1, not aluminum. Guhring 549/550 p.1 prints 260 SFM for Al wrought alloys — used when Aluminum 6061 is picked.
   if (!caution && mode === 'drill' && iso === 'N' && hit.group && /brass|bronze|copper/i.test(c.row || '') && !/alumin|al wrought|al-alloy/i.test(c.row || ''))
     caution = `ISO N group number from a ${(c.row || '').split('(')[0].trim() || 'brass/copper'} row, not aluminum. For Aluminum 6061, pick that material — Guhring 549/550 p.1 prints 260 SFM for Al wrought alloys.`;
+  // Hardened D2 taps: no catalog prints 58+ HRC / 50–62 HRC tap speeds (ME, Dec 1). Keep the nearest printed row (OSG List 13014 p.515, Hardened Steel 35–45 HRC) and say so plainly.
+  if (mode === 'tap' && mat?.id === 'd2-hard')
+    caution = (caution ? caution + ' ' : '') + 'No maker prints a tap speed for D2 at 50–62 HRC (nothing at 58+ HRC). Number shown is the nearest printed row, labeled on the source line.';
   let text;
   if (unsure && useCoat === 'uncoated' && !coatNote && !warn) text = 'Generic HSS uncoated (tool material unknown)';
   else if (mode === 'mill') text = `Generic ${matWord} ${z}-fl baseline`;

@@ -1097,7 +1097,7 @@ console.log('estimate tests ok');
         const q = gq(mode, sub, m.id, d, { coat, pitch: mode === 'tap' ? 0.05 : undefined }); n++;
         assert.ok(q && q.sfm > 0 && q.rpm > 0 && q.ipm > 0, `no generic number: ${mode} ${sub} ${coat} ${m.id} ${d}`);
         assert.match(q.text, / p\. \d+/, `generic without a page: ${mode} ${sub} ${m.id} ${d}: ${q.text}`);
-        if (q.caution) assert.equal(coat, 'uncoated');
+        if (q.caution && !/No maker prints a tap speed for D2/.test(q.caution)) assert.equal(coat, 'uncoated');
       }
     console.log('generic by material pass', n, { ht: ht.sfm, mild: mild.sfm, inconelHSS: inc.sfm, turn304: [t304.sfm, t304.fpt], tap: [tap.sfm, tap.rpm.toFixed(0)] }); }
   const gTools = gdoc.tools.map((t, i) => ({ key: 'guhring-drill-ipr-v2.json#' + i, brand: t.brand, series: t.series, mode: t.mode }));
@@ -1191,3 +1191,11 @@ console.log('estimate tests ok');
   for (const m of mats) for (const mode of ['drill', 'mill']) for (const d of [0.125, 0.25, 0.5, 1]) { const x = genericQuote({ baseline: base, mode, kind: mode === 'drill' ? 'Drill' : 'End mill', sub: 'cobalt', coat: 'uncoated', d, z: mode === 'drill' ? 2 : 4, iso: m.iso, mat: m, ae: d / 4, ap: d });
     if (x && x.caution) assert.doesNotMatch(x.caution, /Coated-tool number/, `${mode} ${m.id} ${d}`); }
   console.log('uncoated cobalt drill tests pass'); }
+{ // Hardened D2 taps: no 58+ HRC tap row is printed (ME, Dec 1). Keep the nearest printed row, say so plainly.
+  const { genericQuote } = await import('./fallback.js');
+  const base = JSON.parse(fs.readFileSync('data/_baseline.json', 'utf8')), mats = JSON.parse(fs.readFileSync('data/materials.json', 'utf8')).materials, d2h = mats.find(m => m.id === 'd2-hard');
+  const q = genericQuote({ baseline: base, mode: 'tap', kind: 'Tap', sub: 'hss', coat: 'uncoated', d: 0.25, z: 2, iso: d2h.iso, mat: d2h, pitch: 0.05 });
+  assert.equal(q.sfm, 8); assert.match(q.text, /Hardened Steel 35-45 HRC/); assert.match(q.text, /OSG List 13014/); assert.match(q.caution, /No maker prints a tap speed for D2 at 50–62 HRC \(nothing at 58\+ HRC\)/);
+  const src = fs.readFileSync('app.js', 'utf8');
+  assert.match(src, /No maker prints a tap speed for D2 at 50–62 HRC/);
+  console.log('hardened D2 tap note tests pass'); }
