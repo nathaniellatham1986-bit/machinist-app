@@ -1036,8 +1036,14 @@ console.log('estimate tests ok');
       // Near rows never take H13/P20/mold lines.
       const near = { label: 'Tool steel (H13, P20) · Slot', iso: 'P', sourceGroup: 'Tool steel (H13, P20)' }; assert.equal(matTier(d2a, near), null);
       assert.equal(matTier(d2a, { label: 'Die Steel', iso: 'P', sourceGroup: 'Die Steel' }), 6);
-      // Only D2 takes the HSS<->cobalt sibling swap: Inconel cobalt stays on its own (cobalt) rows.
-      { const q = gq('mill', 'cobalt', 'in718', 0.5); assert.doesNotMatch(q.text, /plain HSS row for it used/); }
+      // Cobalt with no cobalt row for the material: the plain-HSS row printed for it (never faster), not a whole-ISO-group cobalt row from another material.
+      // Hertel p.1: 1030-1055 60-70 SFM .002-.0025; Gray As Cast 55-60 .002-.003; Inconel X, 718 7-8 .002-.003. Before: Dormer WMG P2.1 (<0.25%C), K2.3 (malleable), S1.2 (titanium).
+      for (const [id, sfm, fz, rx] of [['p-med', 60, 0.00225, /1030-1055/], ['gray-iron', 55, 0.0025, /Gray, As Cast/], ['in718', 7, 0.0025, /Inconel X, 718/]])
+        for (const coat of ['uncoated', 'altin']) for (const d of [0.25, 0.5, 1]) { const q = gq('mill', 'cobalt', id, d, { coat }), n = `${id} cobalt ${coat} ${d}`;
+          assert.ok(q && !q.group, n); assert.match(q.text, /No cobalt row printed for this material; plain HSS row for it used/, n); assert.match(q.text, rx, n + ': ' + q.text);
+          assert.equal(Math.round(q.sfm), sfm, n); assert.equal(+q.fpt.toFixed(5), fz, n); assert.doesNotMatch(q.text, /WMG|Titanium|GYG69/, n); }
+      // HSS never takes a (faster) cobalt row unless the material asks (sibFirst, D2 only): ductile HSS stays on its ISO-K HSS rows.
+      { const q = gq('mill', 'hss', 'ductile-iron', 0.5); assert.doesNotMatch(q.text, /HSS-Co \(cobalt\) row for it used/); assert.ok(q.sfm <= 120); }
     }
     // Brass C360: every no-brand card is a brass / free-cutting copper row from the maker's own chart, never aluminum, magnesium or the ISO-N group.
     { const { matTier } = await import('./fallback.js'); const br = g('brass-c360');
