@@ -774,6 +774,13 @@ console.log('estimate tests ok');
   assert.match(html, /<summary>What color is it\?<\/summary>/); for (const k of ['tin', 'zrn', 'ticn', 'altin', 'dlc', 'uncoated']) assert.match(html, new RegExp(`class="cg" data-coat="${k}"`)); // one tappable line per coating
   // guide folded behind a tap
   assert.match(html, /data-path="gen">Generic tool</); assert.match(html, /data-path="label">Known tool</);
+  // Max RPM box (main screen, next to Coolant): remembered on the phone, lower of it and the machine profile, labeled cap, no-limit warning only when both are empty.
+  assert.match(html, /<label>Max RPM <small>\(your spindle\)<\/small><input id="myRpm" type="number"[^>]*min-height:56px/); assert.ok(html.indexOf('id="myRpm"') < html.indexOf('id="cool"'));
+  assert.match(appSrc, /LS\.set\('myRpm'/); assert.match(appSrc, /LS\.get\('myRpm'/); assert.doesNotMatch(appSrc, /LS\.set\('(mat|lastMat)/);
+  assert.match(appSrc, /Math\.min\(a, b\)/); assert.match(appSrc, /RPM capped at your max \(\$\{MYRPM\(\)\}\)/);
+  assert.match(appSrc, /function noLimit\(\) \{ return !\$\('mach'\)\.value && !MYRPM\(\); \}/);
+  { const { compute } = await import('./calc.js'); const free = compute({ sfm: 1000, d: 0.25, fpt: 0.002, z: 3, ae: 0.0625, ap: 0.25, stickout: 0, maxRpm: 0, maxHp: 0, iso: 'N' }), cap = compute({ sfm: 1000, d: 0.25, fpt: 0.002, z: 3, ae: 0.0625, ap: 0.25, stickout: 0, maxRpm: 4000, maxHp: 0, iso: 'N' });
+    assert.ok(free.rpm > 15000 && !free.capped); assert.ok(cap.capped && Math.abs(cap.rpm - 4000) < 1e-6); assert.ok(Math.abs(cap.ipm / free.ipm - 4000 / free.rpm) < 1e-6, 'IPM recomputed at the capped RPM'); }
   assert.match(appSrc, /ESTIMATE · source/); // short tag on each generic card
   assert.match(appSrc, /id="srcOnce"/); // full source sentence once, under the cards
   assert.match(appSrc, /\$\('setup'\)\.hidden/); // hide manufacturer-condition setup on the generic path

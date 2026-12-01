@@ -61,10 +61,16 @@ const fmt = rangeText;
 { const d = dedupeMachines(LS.get('machines', [])); if (d.changed) { LS.set('machines', d.list);
   for (const md of MODES) { const v = LS.get('lastMachine:' + md, ''); if (v !== '' && d.map[+v] != null) LS.set('lastMachine:' + md, String(d.map[+v])); } } }
 function machines() { const m = LS.get('machines', []); const sel = $('mach'); let cur = LS.get('lastMachine:' + mode, '');
-  sel.length = 1; m.forEach((x, i) => { if (!showMach(x, mode, LIVE)) return; const L = machLimits(x, mode, LIVE); sel.add(new Option(L.live ? `${x.name} (${x.type}, live tooling, ${L.rpm || '?'} RPM, ${L.hp || '?'} HP, YOUR VALUES)` : `${x.name} (${x.type}, ${x.rpm || '?'} RPM, ${x.hp || '?'} HP${x.user ? ', YOUR VALUES' : x.preset ? ', builder spec' : ''})`, i)); }); if (![...sel.options].some(o => o.value !== '' && o.value === String(cur))) cur = sel.length === 2 ? sel.options[1].value : ''; sel.value = cur; if (sel.value === '') { $('maxRpm').value = ''; $('maxHp').value = ''; } else { const L = machLimits(m[sel.value], mode, LIVE); $('maxRpm').value = L.rpm || ''; $('maxHp').value = L.hp || ''; } return m; }
+  sel.length = 1; m.forEach((x, i) => { if (!showMach(x, mode, LIVE)) return; const L = machLimits(x, mode, LIVE); sel.add(new Option(L.live ? `${x.name} (${x.type}, live tooling, ${L.rpm || '?'} RPM, ${L.hp || '?'} HP, YOUR VALUES)` : `${x.name} (${x.type}, ${x.rpm || '?'} RPM, ${x.hp || '?'} HP${x.user ? ', YOUR VALUES' : x.preset ? ', builder spec' : ''})`, i)); }); if (![...sel.options].some(o => o.value !== '' && o.value === String(cur))) cur = sel.length === 2 ? sel.options[1].value : ''; sel.value = cur; if (sel.value === '') { MACHRPM = 0; setRpmLimit(); $('maxHp').value = ''; } else { const L = machLimits(m[sel.value], mode, LIVE); MACHRPM = +L.rpm || 0; setRpmLimit(); $('maxHp').value = L.hp || ''; } return m; }
 const curLive = () => machLimits(LS.get('machines', [])[$('mach').value], mode, LIVE).live;
+// Max RPM: the lower of the picked machine profile and the user's own Max RPM box (remembered on this phone).
+var MACHRPM = 0; function MYRPM() { return +$('myRpm').value > 0 ? +$('myRpm').value : 0; }
+function setRpmLimit() { const a = MACHRPM, b = MYRPM(); $('maxRpm').value = a && b ? Math.min(a, b) : (a || b || ''); }
+function mineCaps() { return MYRPM() > 0 && (!MACHRPM || MYRPM() <= MACHRPM); }
+const capLbl = (live) => mineCaps() ? `RPM capped at your max (${MYRPM()})` : live ? 'capped at live-tool max RPM (YOUR VALUE)' : 'capped at machine max RPM';
+function noLimit() { return !$('mach').value && !MYRPM(); }
 function applyMachine() { const m = LS.get('machines', [])[$('mach').value]; LS.set('lastMachine:' + mode, $('mach').value);
-  const L = machLimits(m, mode, LIVE); $('maxRpm').value = L.rpm || ''; $('maxHp').value = L.hp || ''; run(); }
+  const L = machLimits(m, mode, LIVE); MACHRPM = +L.rpm || 0; setRpmLimit(); $('maxHp').value = L.hp || ''; run(); }
 $('mSave').onclick = () => { const n = $('mName').value.trim(); if (!n) return; const m = LS.get('machines', []);
   const r = { name: n, type: $('mType').value, rpm: +$('mRpm').value || null, hp: +$('mHp').value || null, thrIpm: +$('mThr').value || null };
   const lv = LIVE ? liveFrom({ type: r.type, on: $('mLive').checked, rpm: $('mLRpm').value, hp: $('mLHp').value, torque: $('mLTq').value, torqueU: $('mLTqU').value, holder: $('mLHold').value }) : null; if (lv) r.live = lv;
@@ -509,7 +515,7 @@ function run() { tapBox(); updateFindLink(); favMark();
   const PR = mode === 'mill' || mode === 'drill' || mode === 'bore' ? printedAt(c, v('d')) : null;
   let half = '';
   if (PR) { const r = printedRun(PR, { dIn: v('d'), z: v('z'), maxRpm: v('maxRpm') }), ps = `${src} · printed for Ø${PR.key} ${PR.unit}`;
-    const capT = r.capped ? `<span class="warn">CAPPED: printed ${PR.rpm} RPM scaled to ${LV?.rpm ? 'live-tool max RPM (YOUR VALUE)' : 'machine max'}; feed scaled by the same ratio</span> · ` : '';
+    const capT = r.capped ? `<span class="warn">CAPPED: printed ${PR.rpm} RPM scaled to ${mineCaps() ? `your max (${MYRPM()})` : LV?.rpm ? 'live-tool max RPM (YOUR VALUE)' : 'machine max'}; feed scaled by the same ratio</span> · ` : '';
     BAR.push(['RPM', Math.round(r.rpm)], [metric ? 'mm/min' : 'IPM', r.ipm != null ? uIpm(r.ipm) : '—']); cards += (mode === 'mill' && LV && r.ipm != null && r.rpm > 0 ? card(metric ? 'Feed mm/rev' : 'Feed IPR', uFeed(r.ipm / r.rpm), 'DERIVED (printed table feed ÷ printed RPM) · for the lathe live-tool feed') : '') + card('RPM', Math.round(r.rpm), capT + 'MANUFACTURER PRINTED · ' + ps) + (r.ipm != null ? card(FPL, uIpm(r.ipm), capT + 'MANUFACTURER PRINTED table feed' + (PR.tableFeed.unit === 'mm/min' ? ` (${PR.tableFeed.value} mm/min)` : '') + ' · ' + ps) : card(FPL, '—', 'no table feed printed at this diameter', 'none'))
       + card(SPL, uSp(r.sfm), 'DERIVED from printed RPM × diameter') + (r.fz != null ? card(mode === 'drill' ? 'IPR' : 'Chip load', uFeed(mode === 'drill' ? r.ipm / r.rpm : r.fz), 'DERIVED from printed feed ÷ (RPM' + (mode === 'drill' ? ')' : ' × flutes)')) : ''); }
   else {
@@ -540,7 +546,7 @@ function run() { tapBox(); updateFindLink(); favMark();
     if (mode === 'mill' && o.thin && o.thin.factor > 1 + 1e-6) { const note = thinNote({ brand: t?.brand || SP?.est?.brand || 'the maker', ae: frac.ae * v('d'), d: v('d'), fpt: v('fpt'), th: o.thin }); w += o.thin.capped ? `<div class="out"><span class="warn">${esc(note)}</span></div>` : `<div class="mut" style="margin-top:10px">${esc(note)}</div>`; }
     const boreRpmB = mode === 'bore' ? `DERIVED from SFM at the bore diameter (the hole being cut) ${uLen(v('d'))}` : '';
     const boreIpmB = mode !== 'bore' ? '' : boreFz ? `DERIVED: RPM × feed/tooth × ${v('z') || 1} cutting edge${(v('z') || 1) === 1 ? '' : 's'}. Feed is the manufacturer per-tooth value` : 'DERIVED: RPM × feed/rev. Feed is the manufacturer per-rev value';
-    cards += (mode === 'mill' && LV && iprFromFz(v('fpt'), v('z')) ? card(metric ? 'Feed mm/rev' : 'Feed IPR', uFeed(iprFromFz(v('fpt'), v('z'))), 'DERIVED (printed chip load × Z flutes) · for the lathe live-tool feed') : '') + card('RPM', Math.round(o.rpm), [(o.capped ? `<span class="warn">capped at ${LV?.rpm ? 'live-tool max RPM (YOUR VALUE)' : 'machine max RPM'}</span>` : ''), calc, boreRpmB].filter(Boolean).join(' · ')) + (TH() ? '' : card(FPL, uIpm(o.ipm, mode === 'mill' ? 1 : 2), [calc + soN, boreIpmB].filter(Boolean).join(' · '))) + extra;
+    cards += (mode === 'mill' && LV && iprFromFz(v('fpt'), v('z')) ? card(metric ? 'Feed mm/rev' : 'Feed IPR', uFeed(iprFromFz(v('fpt'), v('z'))), 'DERIVED (printed chip load × Z flutes) · for the lathe live-tool feed') : '') + card('RPM', Math.round(o.rpm), [(o.capped ? `<span class="warn">${capLbl(LV?.rpm)}</span>` : ''), calc, boreRpmB].filter(Boolean).join(' · ')) + (TH() ? '' : card(FPL, uIpm(o.ipm, mode === 'mill' ? 1 : 2), [calc + soN, boreIpmB].filter(Boolean).join(' · '))) + extra;
     BAR.push(['RPM', Math.round(o.rpm)], BAR.ipr ? [metric ? 'mm/rev' : 'IPR', uFeed(v('fpt'))] : [metric ? 'mm/min' : 'IPM', uIpm(o.ipm, mode === 'mill' ? 1 : 2)]);
   }
   cards += srcC;
@@ -572,7 +578,7 @@ function run() { tapBox(); updateFindLink(); favMark();
     $('faceTurn').onclick = () => { $('top').value = 'Turn'; fillBrand(); }; }
   $('out').hidden = true;
   $('bar').innerHTML = BAR.length ? BAR.map(([k, x]) => `<span>${x} <small>${k}</small></span>`).join('') + `<small class="tn" title="${esc(t ? (mode === 'tap' ? geo(t) : short(t.series)) : '')}">${t ? (mode === 'tap' ? geo(t) : short(t.series)) : isGen() ? 'Generic / Unknown' : ''}</small>` + (usesR3 ? '<small class="r3w">ESTIMATE</small>' : usesEst ? '<small class="estw">ESTIMATE</small>' : '') : TH() && t && !threadPitchIn(+$('tpi').value, $('pitchU').value) ? '<small>Enter TPI</small>' : `<small>${half || (isGen() ? 'Generic / Unknown' : 'Enter a diameter')}</small>`;
-  if (!$('mach').value) $('bar').innerHTML += '<span class="warn" style="font-size:15px;width:100%">No machine selected — RPM not limited</span>';
+  if (noLimit()) $('bar').innerHTML += '<span class="warn" style="font-size:15px;width:100%">No machine selected — RPM not limited</span>';
 }
 $('cards').onclick = e => { if (e.target.closest('.estd')) return; const rs = e.target.closest('[data-reset]')?.dataset.reset; if (rs) { setIn(rs, defs[rs]); return run(); }
   const ov = e.target.closest('[data-ov]'); if (ov && !ov.querySelector('input')) { const f = ov.dataset.ov, box = ov.querySelector('.v'), x = document.createElement('input');
@@ -642,7 +648,9 @@ document.querySelectorAll('[data-path]').forEach(b => b.onclick = () => { const 
     if (k?.brand) { $('brand').value = k.brand; TUSER = true; KEEP = k.tool; return fillKind().then(() => { KEEP = ''; if ([...$('tool').options].some(o => o.value === k.tool)) { $('tool').value = k.tool; fillGrade(''); } }); } } }); // no focus jump: keep the screen where it is so material stays in view
 { const mo = $('matPick').onchange; $('matPick').onchange = async (...x) => { await mo(...x); if (PNWAIT && $('iso').value) $('pn').onchange(); }; }
 ['z', 'sfm', 'fpt', 'ae', 'ap', 'apT', 'len'].forEach(k => $(k).oninput = run); $('sup').onchange = run;
-if (LS.get('metric', false)) $('unit').onclick(); $('cool').value = LS.get('lastCoolant', 'flood'); machines(); { const m = LS.get('machines', [])[$('mach').value]; if (m) { const L = machLimits(m, mode, LIVE); $('maxRpm').value = L.rpm || ''; $('maxHp').value = L.hp || ''; } }
+if (LS.get('metric', false)) $('unit').onclick(); $('cool').value = LS.get('lastCoolant', 'flood'); machines(); { const m = LS.get('machines', [])[$('mach').value]; if (m) { const L = machLimits(m, mode, LIVE); MACHRPM = +L.rpm || 0; $('maxHp').value = L.hp || ''; } }
+$('myRpm').value = LS.get('myRpm', '') || ''; setRpmLimit();
+$('myRpm').oninput = () => { LS.set('myRpm', MYRPM() || ''); setRpmLimit(); run(); };
 recallList();
 // Material is never remembered or defaulted: a fresh pick every open (Nathaniel, Nov 19 2026). A defaulted mild-steel number on a stainless part burns tools.
 if (q.get('iso')) $('iso').value = q.get('iso');
@@ -730,7 +738,7 @@ function paintEstimate(d, extra = '') {
 }
 function runIx() { const t = ixTool(), d = inV('d'), body = bodyAt(t, d), f = t.conditions[$('ixIns').value], gr = $('ixGr').value; ixInserts();
   const card = (k, val, b, cls = '') => `<div class="card ${cls}"><div class="k">${k}</div><div class="v">${val}</div><div class="b">${b}</div></div>`, NO = '<span class="warn">—</span>';
-  const done = (html, bar) => { $('cards').innerHTML = html; $('out').hidden = true; $('bar').innerHTML = bar + (!$('mach').value ? '<span class="warn" style="font-size:15px;width:100%">No machine selected — RPM not limited</span>' : '');
+  const done = (html, bar) => { $('cards').innerHTML = html; $('out').hidden = true; $('bar').innerHTML = bar + (noLimit() ? '<span class="warn" style="font-size:15px;width:100%">No machine selected — RPM not limited</span>' : '');
     $('cards').querySelectorAll('[data-ixd]').forEach(x => x.onclick = () => { setIn('d', +x.dataset.ixd); showEng(); fill(); });
     $('cards').querySelectorAll('[data-ixw]').forEach(x => x.onclick = () => { frac.ae = +x.dataset.ixw; ENG.ae = 'mfg'; showEng(); run(); }); };
   if (!body) { const chips = `<br>${t.bodies.map(b => `<button class="chip" data-ixd="${bodyDc(b)}">Ø ${bodyDc(b).toFixed(2)} in · ${esc(b.part)} · ${b.z} inserts</button>`).join(' ')}`; if (paintEstimate(d, chips)) return; return done(`<div class="out"><span class="warn">Pick a printed ${esc(t.series)} body. Seco prints these cutter diameters:</span>${chips}<br><small>${ixCite(t.bodies[0].source)}</small></div>`, '<small>Pick a printed body Ø</small>'); }
@@ -742,7 +750,7 @@ function runIx() { const t = ixTool(), d = inV('d'), body = bodyAt(t, d), f = t.
   if (ENG.ap !== 'yours' && f.ap?.value && d) { frac.ap = toIn(f.ap.value, f.ap.unit) / d; ENG.ap = 'mfg'; showEng(); }
   const P = indexablePair(t, f, gr, woc), ap = ENG.ap !== 'yours' && f.ap?.value ? toIn(f.ap.value, f.ap.unit) : frac.ap * d, n = +$('ixN').value || body.z;
   const o = P.sfm != null ? millIndexable({ sfm: P.sfm, body, inserts: n, fz: P.fz, woc, ap, maxRpm: inV('maxRpm'), maxHp: inV('maxHp'), iso: f.iso }) : null;
-  const capTxt = o?.cappedBy === 'cutter' ? `<span class="warn">Limited by cutter max RPM</span> (${body.maxRpm} rpm, ${ixCite(body.source)}) · actual ${uSp(o.sfmActual)} ${metric ? 'm/min' : 'SFM'}` : o?.cappedBy === 'machine' ? `<span class="warn">capped at machine max RPM</span> · actual ${uSp(o.sfmActual)} ${metric ? 'm/min' : 'SFM'}` : '';
+  const capTxt = o?.cappedBy === 'cutter' ? `<span class="warn">Limited by cutter max RPM</span> (${body.maxRpm} rpm, ${ixCite(body.source)}) · actual ${uSp(o.sfmActual)} ${metric ? 'm/min' : 'SFM'}` : o?.cappedBy === 'machine' ? `<span class="warn">${capLbl()}</span> · actual ${uSp(o.sfmActual)} ${metric ? 'm/min' : 'SFM'}` : '';
   let cards = card(metric ? 'Speed (m/min)' : 'SFM', P.sfm != null ? uSp(P.sfm) + (o?.cappedBy ? ` <small>→ ${uSp(o.sfmActual)}</small>` : '') : NO,
       P.sfm != null ? `${esc(gr)} · ${sg} · ae ${pct(woc)} · ${ixCite(P.vc.source)}` : `Seco prints no speed for ${esc(gr || 'this grade')} in ${sg} at ae ${pct(woc)}`)
     + card('RPM', o ? Math.round(o.rpm) : NO, o ? (capTxt || `SFM × 3.82 ÷ Dc ${dc.toFixed(2)} in`) : 'needs a printed speed')
