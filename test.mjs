@@ -1167,3 +1167,7 @@ console.log('estimate tests ok');
   assert.match(src, /\$\('d'\)\.oninput = \(\) => \{ if \(!\(inV\('d'\) > 0\)\) return; TUSER_D = true; if \(mode === 'mill'\) showEng\(\); if \(isGen\(\)\) return fillGeneric\(\); run\(\); \};/);
   assert.match(src, /\$\('d'\)\.onchange = \(\) =>/);
   console.log('live diameter tests pass'); }
+{ // Bore has no generic baseline, so it offers no Generic / Unknown brand (ME test, Dec 1)
+  const src = fs.readFileSync('app.js', 'utf8');
+  assert.match(src, /if \(mode !== 'bore'\) \$\('brand'\)\.add\(new Option\('Generic \/ Unknown', GENERIC\)\)/);
+  console.log('bore no-generic tests pass'); }
