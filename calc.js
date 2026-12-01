@@ -237,6 +237,8 @@ const normCarbon = s => String(s ?? '').replace(/(\d),(\d)/g, '$1.$2').replace(/
 // '' = no carbon split named. Strength numbers (Rm 1050, 1050 HB) are not grades.
 export function carbonBand(text) {
   const s = normCarbon(text);
+  // Dormer WMG p.7: P2.2 is "containing <0.55%C" (1026–1055); P2.1 is "<0.25%C". Treat the 0.55 window as medium when the 0.25 window is not also printed.
+  if (/containing\s*<\s*0\.55\s*%\s*C/i.test(s) && !/containing\s*<\s*0\.25/.test(s)) return 'med';
   const low = /\blow[- ]carbon|\blow\s*&\s*medium\s+carbon|\blow\s+and\s+medium\s+carbon|\bmild\b|\b1018\b|\bA36\b|(?:≤|<=|<)\s*0\.25\b|(?:≤|<=|<)\s*0\.30?\b(?!\d)|0\.1\d?\s*(?:-|\.{3}|to)+\s*0\.25\b/i.test(s);
   if (low) return 'low';
   const bare = s.replace(/\b(?:hb|hrc|hrb|hv|rm)\s*\d+(?:\.\d+)?/gi, ' ').replace(/\b\d+(?:\.\d+)?\s*(?:hb|hrc|hrb|hv|rm|mpa|n\/mm²?)\b/gi, ' ');

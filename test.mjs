@@ -1222,3 +1222,20 @@ console.log('estimate tests ok');
   const src = fs.readFileSync('app.js', 'utf8');
   assert.match(src, /No maker prints an HSS end-mill row for ductile iron/);
   console.log('ductile HSS end mill note tests pass', q.sfm, q.brand, q.series); }
+{ // Dormer WMG p.7 text is for the known-tool path only; generic cells are not built from those rows. Suspect matches follow Dormer's p.7 table (ME, Dec 1).
+  const { matTier } = await import('./fallback.js');
+  const { matchMat } = await import('./calc.js');
+  const mats = JSON.parse(fs.readFileSync('data/materials.json', 'utf8')).materials, g = id => mats.find(m => m.id === id);
+  const doc = JSON.parse(fs.readFileSync('data/dormer-pramet-mill-endmills.json', 'utf8'));
+  const t = doc.tools.find(x => /S121/.test(x.series));
+  const best = (id) => t.conditions.filter(c => matTier(g(id), c) != null).sort((a, b) => matTier(g(id), a) - matTier(g(id), b))[0];
+  assert.equal(best('ss304')?.subgroup, 'M3.1'); assert.equal(best('ss316')?.subgroup, 'M3.1'); assert.equal(best('ss303')?.subgroup, 'M3.1');
+  assert.equal(best('p-mild')?.subgroup, 'P2.1'); assert.equal(best('p-med')?.subgroup, 'P2.2');
+  assert.equal(best('gray-iron')?.subgroup, 'K1.2'); assert.equal(best('al6061')?.subgroup, 'N1.2');
+  assert.equal(best('d2-ann')?.subgroup, 'P4.1'); assert.equal(matTier(g('d2-ann'), best('d2-ann')), 6);
+  assert.ok(!best('ss17-4ph')); // S121 has no M4.2 row; do not fall to martensitic M2.1
+  const t2 = doc.tools.find(x => x.series === 'Dormer S116');
+  const c42 = t2.conditions.find(c => c.subgroup === 'M4.2');
+  assert.equal(matTier(g('ss17-4ph'), c42), 0); assert.equal(matchMat(g('ss17-4ph'), c42), 'named');
+  assert.match(fs.readFileSync('fallback.js', 'utf8'), /dormerWmg \? \[\]/);
+  console.log('Dormer p.7 known-path match tests pass'); }
