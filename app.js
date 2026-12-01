@@ -369,9 +369,15 @@ function fillGeneric() { GENQ = null;
   const th = mode === 'tap' ? threads.threads[$('thr').value] : null; if (th) { setIn('d', th.d_in); setIn('fpt', th.pitch_in); }
   const mat = matSel(), iso = mat?.iso || $('iso').value, d = inV('d');
   if (!iso || !(d > 0)) { $('src').innerHTML = ''; $('cards').innerHTML = `<div class="out"><span class="warn" style="font-size:28px">${!iso ? 'Pick the material you\'re cutting' : 'Enter a diameter'}</span></div>`; $('bar').innerHTML = `<small>${!iso ? 'Pick the material you\'re cutting' : 'Generic / Unknown'}</small>`; return; }
-  if (mode === 'mill') readEng();
+  // Cut picker on the generic path (ME test, Dec 1): Slot = full-width cut (WOC 100%, so no chip thinning; power follows). Leaving Slot puts the 25% default back unless you typed a WOC.
+  if (mode === 'mill') { const slot = $('cut').value === 'Slot';
+    if (slot && ENG.ae !== 'yours' && !ENG.slotAe) { frac.ae = 1; ENG.ae = 'default'; ENG.slotAe = true; showEng(); }
+    else if (!slot && ENG.slotAe) { if (ENG.ae !== 'yours') { frac.ae = 0.25; ENG.ae = 'default'; showEng(); } ENG.slotAe = false; }
+    readEng(); }
   const q = genericQuote({ baseline: BASE, mode, kind: $('kind').value || 'End mill', sub: $('genMat').value === 'unsure' ? 'hss' : $('genMat').value, coat: $('genCoat').value, unsure: $('genMat').value === 'unsure', d, z: +$('z').value || (mode === 'drill' ? 2 : 4), iso, mat, pitch: th?.pitch_in, ae: mode === 'mill' ? frac.ae * d : undefined, ap: mode === 'mill' ? frac.ap * d : inV('apT'), maxRpm: inV('maxRpm'), maxHp: inV('maxHp') });
   if (!q) { $('src').innerHTML = ''; $('cards').innerHTML = '<div class="out"><span class="warn">No baseline is loaded for this selection.</span></div>'; $('bar').innerHTML = '<small>Generic / Unknown</small>'; return; }
+  const rowTxt = q.text?.match(/row “([^”]*)”/)?.[1] || '', cutNow = mode === 'mill' ? $('cut').value : '';
+  if ((cutNow === 'Side' || cutNow === 'HEM') && /\bslot/i.test(rowTxt)) q.caution = (q.caution ? q.caution + ' ' : '') + `The row used is printed for slotting (“${rowTxt}”); no ${cutNow} row printed for this pick.`;
   GENQ = { ...q, mode }; SP = asEst(q, q.sfm); FD = q.fpt ? asEst(q, q.fpt) : null; defs = { sfm: q.sfm, fpt: q.fpt ?? null };
   setIn('sfm', q.sfm); if (mode !== 'tap') setIn('fpt', q.fpt || '');
   $('src').innerHTML = '';
