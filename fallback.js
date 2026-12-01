@@ -441,9 +441,13 @@ const COATED = c => !!c && c !== 'uncoated' && c !== 'unspecified';
 const coatPen = (cell, want) => cell === want ? 0 : cell === 'unspecified' ? 1 : want === 'uncoated' || cell === 'uncoated' ? 5 : 3;
 export function genericCell(base, q, mat) {
   const ok = c => c.mode === q.mode && c.kind === q.kind && c.feedKind === q.feedKind && q.subs.includes(c.sub || 'unspecified') && (q.mode !== 'turn' || c.op === 'Turn');
-  const diaPen = c => q.mode !== 'drill' ? Math.abs(c.dia - q.d) : c.dia <= q.d * 1.01 + 1e-9 ? q.d - c.dia : 2 + c.dia - q.d; // drills: nearest size at or below
+  const printed = c => c.at || c.dia;
+  const diaPen = c => q.mode !== 'drill' ? Math.abs(printed(c) - q.d) : c.dia <= q.d * 1.01 + 1e-9 ? q.d - c.dia : 2 + c.dia - q.d; // drills: nearest size at or below
+  // Mills: a printed column more than about 2× the tool stays out (same 2× cap used when the cell is built). YG-1 E2F64 p.5 starts at 3/4 in; its .0025 slotting load is not a 1/8 in number (ME, Dec 1).
+  const diaOk = c => q.mode !== 'mill' || !(printed(c) > 0) || !(q.d > 0) || Math.max(printed(c), q.d) / Math.min(printed(c), q.d) <= 2 + 1e-9;
   const score = c => diaPen(c) + coatPen(c.coat, q.coat) + q.subs.indexOf(c.sub || 'unspecified') * 10;
-  const best = list => list.reduce((b, c) => { const s = score(c); return !b || s < b.s - 1e-9 || (Math.abs(s - b.s) < 1e-9 && c.sfm < b.c.sfm) ? { c, s } : b; }, null);
+  const pick = (b, c) => { const s = score(c); return !b || s < b.s - 1e-9 || (Math.abs(s - b.s) < 1e-9 && c.sfm < b.c.sfm) ? { c, s } : b; };
+  const best = list => list.filter(diaOk).reduce(pick, null) || list.reduce(pick, null); // prefer a column within ~2x; keep the only printed row if every column is farther (D2 Hertel is a 1/2 in cell)
   const cells = base?.cells || [];
   if (mat) { const mine = cells.filter(c => c.mat === mat.id && ok(c)), hit = best(mine.filter(c => (c.tier ?? 0) < NEAR_TIER)) || best(mine); if (hit) return { c: hit.c, group: false }; }
   const hbOk = c => !mat?.hb || !c.hb || (c.hb[0] <= mat.hb[1] && c.hb[1] >= mat.hb[0]);

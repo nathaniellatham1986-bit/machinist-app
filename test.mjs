@@ -1239,3 +1239,16 @@ console.log('estimate tests ok');
   assert.equal(matTier(g('ss17-4ph'), c42), 0); assert.equal(matchMat(g('ss17-4ph'), c42), 'named');
   assert.match(fs.readFileSync('fallback.js', 'utf8'), /dormerWmg \? \[\]/);
   console.log('Dormer p.7 known-path match tests pass'); }
+{ // YG-1 E2F64 p.5 has no 1/8 in column (ME, Dec 1): diameters are 3/4, 1, 1-1/4, 1-1/2, 2. Difficult 304/316 slotting Fz 0.0025 is the 3/4 in column; product table p.4 also starts at 3/4. Generic 1/8 in uncoated cobalt must not use that load.
+  const { genericQuote } = await import('./fallback.js');
+  const base = JSON.parse(fs.readFileSync('data/_baseline.json', 'utf8')), mats = JSON.parse(fs.readFileSync('data/materials.json', 'utf8')).materials, g = id => mats.find(m => m.id === id);
+  for (const id of ['ss304', 'ss316']) {
+    const q = genericQuote({ baseline: base, mode: 'mill', kind: 'End mill', sub: 'cobalt', coat: 'uncoated', d: 0.125, z: 4, iso: 'M', mat: g(id) });
+    assert.ok(q && q.fpt > 0, id);
+    assert.ok(q.fpt < 0.0025 - 1e-9, id + ' still has the 3/4 in E2F64 slotting load ' + q.fpt + ' ' + q.series);
+    assert.doesNotMatch(q.series || '', /E2F64/);
+    assert.ok(!q.smallNote && !q.shopHalf); // replacement is a per-size 1/8 in column, not a one-load-for-all heavy number
+  }
+  const at34 = genericQuote({ baseline: base, mode: 'mill', kind: 'End mill', sub: 'cobalt', coat: 'uncoated', d: 0.75, z: 4, iso: 'M', mat: g('ss304') });
+  assert.equal(at34.series, 'Sine-Power E2F64 (4-flute)'); assert.equal(at34.sfm, 64); assert.equal(at34.fpt, 0.0025);
+  console.log('YG-1 E2F64 1/8 in size-column tests pass', genericQuote({ baseline: base, mode: 'mill', kind: 'End mill', sub: 'cobalt', coat: 'uncoated', d: 0.125, z: 4, iso: 'M', mat: g('ss304') }).series); }
