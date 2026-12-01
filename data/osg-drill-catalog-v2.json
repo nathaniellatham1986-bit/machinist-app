@@ -21110,7 +21110,15 @@
      },
      "iso": "M"
     }
-   ]
+   ],
+   "specs": {
+    "substrate": "hss",
+    "source": {
+     "url": "https://osgtool.com/content/literature/8002024CA/ToolingSolutionsProductCatalogVol1.pdf",
+     "retrieved": "2026-12-01",
+     "notes": "printed page heading \"Premium Powdered Metal High Speed Steel Drills\" in OSG Tooling Solutions Product Catalog (technical pages) p.342"
+    }
+   }
   },
   {
    "mode": "drill",
@@ -21929,7 +21937,15 @@
      },
      "iso": "K"
     }
-   ]
+   ],
+   "specs": {
+    "substrate": "hss",
+    "source": {
+     "url": "https://osgtool.com/content/literature/8002024CA/ToolingSolutionsProductCatalogVol1.pdf",
+     "retrieved": "2026-12-01",
+     "notes": "printed page heading \"Premium Powdered Metal High Speed Steel Drills\" in OSG Tooling Solutions Product Catalog (technical pages) p.344"
+    }
+   }
   },
   {
    "mode": "drill",
@@ -22565,7 +22581,15 @@
      },
      "iso": "H"
     }
-   ]
+   ],
+   "specs": {
+    "substrate": "hss",
+    "source": {
+     "url": "https://osgtool.com/content/literature/8002024CA/ToolingSolutionsProductCatalogVol1.pdf",
+     "retrieved": "2026-12-01",
+     "notes": "printed page heading \"Premium Powdered Metal High Speed Steel Drills\" in OSG Tooling Solutions Product Catalog (technical pages) p.345"
+    }
+   }
   },
   {
    "mode": "drill",
@@ -22901,7 +22925,15 @@
      },
      "iso": "K"
     }
-   ]
+   ],
+   "specs": {
+    "substrate": "hss",
+    "source": {
+     "url": "https://osgtool.com/content/literature/8002024CA/ToolingSolutionsProductCatalogVol1.pdf",
+     "retrieved": "2026-12-01",
+     "notes": "printed page heading \"Cobalt High Speed Steel\" in OSG Tooling Solutions Product Catalog (technical pages) p.346"
+    }
+   }
   },
   {
    "mode": "drill",
@@ -24216,7 +24248,15 @@
      },
      "iso": "N"
     }
-   ]
+   ],
+   "specs": {
+    "substrate": "hss",
+    "source": {
+     "url": "https://osgtool.com/content/literature/8002024CA/ToolingSolutionsProductCatalogVol1.pdf",
+     "retrieved": "2026-12-01",
+     "notes": "printed page heading \"Vanadium High Speed Steel\" in OSG Tooling Solutions Product Catalog (technical pages) p.349"
+    }
+   }
   },
   {
    "mode": "drill",
@@ -24732,7 +24772,15 @@
      },
      "iso": "P"
     }
-   ]
+   ],
+   "specs": {
+    "substrate": "hss",
+    "source": {
+     "url": "https://osgtool.com/content/literature/8002024CA/ToolingSolutionsProductCatalogVol1.pdf",
+     "retrieved": "2026-12-01",
+     "notes": "printed page heading \"Vanadium High Speed Steel and OSG\u2019s Proprietary WD1 Nanotechnology Coating\" in OSG Tooling Solutions Product Catalog (technical pages) p.350"
+    }
+   }
   },
   {
    "mode": "drill",
@@ -25684,7 +25732,15 @@
      },
      "iso": "H"
     }
-   ]
+   ],
+   "specs": {
+    "substrate": "hss",
+    "source": {
+     "url": "https://osgtool.com/content/literature/8002024CA/ToolingSolutionsProductCatalogVol1.pdf",
+     "retrieved": "2026-12-01",
+     "notes": "printed page heading \"Vanadium High Speed Steel and OSG\u2019s Proprietary WD1 Nanotechnology Coating\" in OSG Tooling Solutions Product Catalog (technical pages) p.351"
+    }
+   }
   },
   {
    "mode": "drill",
@@ -28288,7 +28344,15 @@
      },
      "iso": "N"
     }
-   ]
+   ],
+   "specs": {
+    "substrate": "hss",
+    "source": {
+     "url": "https://osgtool.com/content/literature/8002024CA/ToolingSolutionsProductCatalogVol1.pdf",
+     "retrieved": "2026-12-01",
+     "notes": "printed page heading \"Vanadium High Speed Steel\" in OSG Tooling Solutions Product Catalog (technical pages) p.353"
+    }
+   }
   },
   {
    "mode": "drill",
