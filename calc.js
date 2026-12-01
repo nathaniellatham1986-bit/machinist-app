@@ -112,11 +112,27 @@ export const GRADE_ALIASES = [
   ['13-8', 'ss17-4ph'], ['15-5', 'ss17-4ph'],
   ['2024', 'al6061'], ['6063', 'al6061'], ['7075', 'al6061'],
   ['4130', 'p-alloy'], ['4330', 'p-alloy'], ['8620', 'p-alloy'],
-  ['A2', 'h13-ann'], ['A2', 'p20-ann'], ['A2', 'p20-pre'],
   ['D2', 'd2-ann'], ['D2', 'd2-hard'],
 ].map(([grade, id]) => ({ grade, id, how: 'table' })).concat([
   { grade: '4142', id: '4140-ann', how: 'standard' },
   { grade: '4142', id: '4140-ht', how: 'standard' },
+  // Shop search aliases (ME, Dec 1). 'near' = no A2/O1-only row in the library; D2 is the printed cold-work class.
+  { grade: 'A2', id: 'd2-ann', how: 'near' },
+  { grade: 'A2', id: 'd2-hard', how: 'near' },
+  { grade: 'O1', id: 'd2-ann', how: 'near' },
+  { grade: 'O1', id: 'd2-hard', how: 'near' },
+  { grade: '4140 ht', id: '4140-ht', how: 'alias' },
+  { grade: '4340 ht', id: '4340-ht', how: 'alias' },
+  { grade: 'ht', id: '4140-ht', how: 'alias' },
+  { grade: 'ht', id: '4340-ht', how: 'alias' },
+  { grade: 'heat treat', id: '4140-ht', how: 'alias' },
+  { grade: 'heat treat', id: '4340-ht', how: 'alias' },
+  { grade: 'delrin', id: 'plastic', how: 'alias' },
+  { grade: 'acetal', id: 'plastic', how: 'alias' },
+  { grade: 'POM', id: 'plastic', how: 'alias' },
+  { grade: 'ss304', id: 'ss304', how: 'alias' },
+  { grade: 'ss316', id: 'ss316', how: 'alias' },
+  { grade: 'ss303', id: 'ss303', how: 'alias' },
 ]);
 // The lumped austenitic picker id was ss304 ("304, 316"). That id is now 304.
 // Favorites, recents, and ?mat=ss304 still open 304. 316 is ss316.

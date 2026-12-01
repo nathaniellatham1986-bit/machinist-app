@@ -577,15 +577,29 @@ console.log('estimate tests ok');
   console.log('iscar parting speeds ok'); }
 { const { GRADE_ALIASES, matchMat } = await import('./calc.js');
   const mats = JSON.parse(fs.readFileSync('data/materials.json', 'utf8')).materials, ids = new Set(mats.map(m => m.id));
-  for (const g of GRADE_ALIASES) { assert.ok(ids.has(g.id), g.grade); assert.ok(g.how === 'table' || g.how === 'standard'); }
+  for (const g of GRADE_ALIASES) { assert.ok(ids.has(g.id), g.grade); assert.ok(['table','standard','near','alias'].includes(g.how), g.grade + ' ' + g.how); }
   const one = (grade, id, how) => assert.ok(GRADE_ALIASES.some(g => g.grade === grade && g.id === id && g.how === how), grade + ' ' + id);
   one('1045', 'p-med', 'table'); one('1050', 'p-med', 'table'); one('1030', 'p-med', 'table');
-  one('7075', 'al6061', 'table'); one('A2', 'h13-ann', 'table'); one('D2', 'd2-ann', 'table'); one('D2', 'd2-hard', 'table');
+  one('7075', 'al6061', 'table'); one('D2', 'd2-ann', 'table'); one('D2', 'd2-hard', 'table');
   one('304L', 'ss304', 'table'); one('316L', 'ss316', 'table'); one('321', 'ss304', 'table'); one('4130', 'p-alloy', 'table');
   one('4142', '4140-ann', 'standard'); one('4142', '4140-ht', 'standard');
   assert.ok(!GRADE_ALIASES.some(g => (g.grade === '1045' || g.grade === '1050') && g.id === 'p-mild'));
   assert.ok(!GRADE_ALIASES.some(g => g.grade === 'D2' && /^(h13|p20)/.test(g.id)));
-  assert.ok(!GRADE_ALIASES.some(g => (g.grade === 'A2' || g.grade === 'D2') && g.id === 'h13-hard'));
+  assert.ok(!GRADE_ALIASES.some(g => (g.grade === 'A2' || g.grade === 'D2' || g.grade === 'O1') && g.id === 'h13-hard'));
+  assert.ok(!GRADE_ALIASES.some(g => (g.grade === 'A2' || g.grade === 'O1') && /^(h13|p20)/.test(g.id))); // A2/O1 are cold-work, not H13/P20 (ME, Dec 1)
+  one('A2', 'd2-ann', 'near'); one('A2', 'd2-hard', 'near'); one('O1', 'd2-ann', 'near'); one('O1', 'd2-hard', 'near');
+  one('4140 ht', '4140-ht', 'alias'); one('4340 ht', '4340-ht', 'alias'); one('ht', '4140-ht', 'alias'); one('heat treat', '4140-ht', 'alias');
+  one('delrin', 'plastic', 'alias'); one('acetal', 'plastic', 'alias'); one('POM', 'plastic', 'alias');
+  one('ss304', 'ss304', 'alias'); one('ss316', 'ss316', 'alias'); one('ss303', 'ss303', 'alias');
+  const { filterOpts } = await import('./combo.js');
+  const labels = ['4140 · pre-hard / heat-treated (28–40 HRC)', '4140 ht → 4140 · pre-hard / heat-treated · also called', '4340 ht → 4340 · pre-hard / heat-treated · also called', 'ht → 4140 · pre-hard / heat-treated · also called', 'heat treat → 4140 · pre-hard / heat-treated · also called', 'delrin → Plastics (acetal, Delrin, nylon, PEEK…) · also called', 'acetal → Plastics (acetal, Delrin, nylon, PEEK…) · also called', 'POM → Plastics (acetal, Delrin, nylon, PEEK…) · also called', 'Plastics (acetal, Delrin, nylon, PEEK…)', 'ss304 → Stainless, austenitic (304) · also called', 'ss316 → Stainless, austenitic (316) · also called', 'ss303 → Stainless, free-machining (303) · also called', 'Stainless, austenitic (304)', 'A2 → D2 · annealed · nearest printed class: cold-work tool steel (D2)', 'H13 · annealed (≤ ~20 HRC)', 'P20 · pre-hard 28–32 HRC', 'O1 → D2 · annealed · nearest printed class: cold-work tool steel (D2)'];
+  const hits = q => filterOpts(labels, q).map(i => labels[i]);
+  assert.ok(hits('4140 ht').some(x => x.startsWith('4140 ht'))); assert.ok(hits('4140 HT').some(x => x.startsWith('4140 ht')));
+  assert.ok(hits('ht').some(x => x.startsWith('ht → 4140'))); assert.ok(hits('heat treat').some(x => /4140/.test(x)));
+  assert.ok(hits('delrin').some(x => /[Dd]elrin/.test(x))); assert.ok(hits('POM').some(x => /POM/.test(x)));
+  assert.ok(hits('ss304').some(x => x.startsWith('ss304'))); assert.ok(hits('ss316').some(x => /ss316/.test(x))); assert.ok(hits('ss303').some(x => /ss303/.test(x)));
+  assert.ok(hits('A2').some(x => x.startsWith('A2 → D2'))); assert.ok(!hits('A2').some(x => /H13|P20/.test(x)));
+  assert.ok(hits('O1').some(x => x.startsWith('O1 → D2'))); assert.ok(!hits('O1').some(x => /H13|P20/.test(x)));
   for (const [g, id] of [['1018', 'p-mild'], ['1045', 'p-med'], ['D2', 'd2-ann'], ['4140', '4140-ann'], ['316', 'ss316'], ['304', 'ss304'], ['6061', 'al6061'], ['H13', 'h13-ann']]) assert.match(mats.find(m => m.id === id).name, new RegExp(g));
   assert.doesNotMatch(mats.find(m => m.id === 'ss304').name, /316/);
   const mild = mats.find(m => m.id === 'p-mild');
