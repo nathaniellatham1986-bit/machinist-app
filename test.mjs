@@ -1171,3 +1171,9 @@ console.log('estimate tests ok');
   const src = fs.readFileSync('app.js', 'utf8');
   assert.match(src, /if \(mode !== 'bore'\) \$\('brand'\)\.add\(new Option\('Generic \/ Unknown', GENERIC\)\)/);
   console.log('bore no-generic tests pass'); }
+{ // Generic end mill + Cut = Slot (ME test, Dec 1): WOC 100% (no chip thinning, power recomputed); Side/HEM on a slot row says so.
+  const src = fs.readFileSync('app.js', 'utf8');
+  assert.match(src, /if \(slot && ENG\.ae !== 'yours' && !ENG\.slotAe\) \{ frac\.ae = 1; ENG\.ae = 'default'; ENG\.slotAe = true; showEng\(\); \}/);
+  assert.match(src, /else if \(!slot && ENG\.slotAe\) \{ if \(ENG\.ae !== 'yours'\) \{ frac\.ae = 0\.25;/);
+  assert.match(src, /The row used is printed for slotting/);
+  console.log('generic slot tests pass'); }
