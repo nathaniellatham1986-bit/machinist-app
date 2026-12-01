@@ -347,19 +347,20 @@ export function noteBaseline(t) {
     if (tap) { put({ mode: t.mode, kind, sub, coat, iso: c.iso, dia: 0.5, sfm, feed: null, feedKind: 'pitch', at: 0.5, ...extra, ...cite }); continue; }
     // Drills keep every printed diameter column of the row, so the quote can use the column for the drill asked for.
     const cols = t.mode === 'drill' && feed.points?.length > 1 ? feed.points.map(([x, v]) => [+x.toFixed(4), +v.toFixed(5)]).sort((p, q) => p[0] - q[0]) : null;
-    const add = (dia, fpt, band = bandOf(dia)) => {
+    const add = (dia, fpt, band = bandOf(dia), one = false) => {
       if (!(dia >= 1 / 16) || !(fpt > 0)) return; // under 1/16 in stays out of general cells
       if (Math.max(dia, band) / Math.min(dia, band) > 2) return; // same kind and substrate already; diameter within about 2x
       const ap = apIn(dia); if (ap != null && ap <= 0.1 * dia + 1e-9) return; // printed depth of cut 0.1xD or less: a light-cut row
-      put({ mode: t.mode, kind, sub, coat, iso: c.iso, dia: band, sfm, feed: fpt, feedKind: feed.kind, at: dia, ...(ap != null ? { ap: +ap.toFixed(4) } : {}), ...(cols ? { cols } : {}), ...extra, ...cite });
+      put({ mode: t.mode, kind, sub, coat, iso: c.iso, dia: band, sfm, feed: fpt, feedKind: feed.kind, at: dia, ...(ap != null ? { ap: +ap.toFixed(4) } : {}), ...(cols ? { cols } : {}), ...(one ? { one: 1 } : {}), ...extra, ...cite });
     };
     if (feed.range != null) {
       const span = diaSpan(c.label), dias = (t.diameters_in?.length ? t.diameters_in : t.diameters_mm?.map(x => x / 25.4)) || [];
       // A size on the boundary of two printed size bands (Kodiak 1/4-1/2 and 1/2-1) takes the band that starts there, for every hardness (ME).
       const nextBand = span && span[1] > span[0] && t.conditions.some(o => o !== c && bandBase(o.label) === bandBase(c.label) && Math.abs((diaSpan(o.label)?.[0] ?? -1) - span[1]) < 1e-6 && diaSpan(o.label)[1] > span[1]);
       if (span) { const inSpan = DIA_BANDS.filter(x => x >= span[0] - 1e-6 && (nextBand ? x < span[1] - 1e-6 : x <= span[1] + 1e-6)); (inSpan.length ? inSpan : [(span[0] + span[1]) / 2]).forEach(x => add(x, feed.range)); }
-      else if (dias.length) dias.forEach(x => add(x, feed.range));
-      else add(0.5, feed.range);
+      // No size band on the row: the maker prints one chip load for every size it lists (one: 1 lets the quote flag it on small tools).
+      else if (dias.length) dias.forEach(x => add(x, feed.range, bandOf(x), dias.length > 1));
+      else add(0.5, feed.range, bandOf(0.5), true);
     }
     // Drill rows with printed columns: each drill size takes the column printed for it (within 1%), else the nearest printed column below it.
     if (cols) for (const B of DRILL_BANDS) { const col = cols.find(([x]) => Math.abs(x - B) <= 0.01 * B) || cols.filter(([x]) => x < B).at(-1); if (col) add(col[0], col[1], B); }
@@ -497,6 +498,9 @@ export function genericQuote({ baseline, mode, kind, sub = 'hss', coat = 'uncoat
   // Stainless: the chip load shown is the floor (ME, App Build): rubbing work-hardens it.
   // HSS/cobalt end mill 3/8 in and up in steel on a printed chip load of .0010 or less (ME, App Build): say it's light; never a made-up number.
   const lightChip = mode === 'mill' && d >= 0.375 - 1e-9 && (useSub === 'hss' || useSub === 'cobalt') && (c.iso === 'P' || c.iso === 'H') && fpt > 0 && fpt <= 0.0010 + 1e-9;
+  // One printed chip load for every size, on a tool 1/8 in or under (ME, App Build, Dec 1): keep the printed number, say it's heavy, give ME's half as shop advice.
+  const smallNote = mode === 'mill' && c.one && d <= 0.125 + 1e-9 && fpt >= 0.008 * d - 1e-9 ? 'Maker prints one chip load for all sizes — heavy for small tools.' : '';
+  const shopHalf = smallNote ? `Shop advice (ME): start about half — ${String(+(fpt / 2).toFixed(5)).replace(/^0/, '')} in/tooth. Not a catalog number.` : '';
   let note = c.iso === 'M' && mode !== 'tap' ? "Don't go lighter than this, rubbing work-hardens it."
     : lightChip ? (c.fRange ? 'Light printed chip load. If it rubs or squeals, step up toward the top of the printed range.' : 'Light printed chip load; watch for rubbing.') : '';
   // Annealed vs heat-treated picks from two makers' charts (ME): printed numbers kept, but say so on both cards.
@@ -534,7 +538,7 @@ export function genericQuote({ baseline, mode, kind, sub = 'hss', coat = 'uncoat
   else if (mode === 'turn') { const o = turn({ sfm, d, ipr: fpt, ap: ap != null ? ap : 0.04, maxRpm }); rpm = o.rpm; ipm = o.ipm; }
   else { const o = drill({ sfm, d, ipr: fpt ?? 0, maxRpm }); rpm = o.rpm; ipm = o.ipm; }
   return {
-    step: 5, estimate: true, sfm, fpt, feedKind, rpm, ipm, thin, text, warn, caution, note, hardNote, capped: !!capNote, sfmAdj, group: hit.group, coatUsed: useCoat, coatNote, unsure,
+    step: 5, estimate: true, sfm, fpt, feedKind, rpm, ipm, thin, text, warn, caution, note, hardNote, capped: !!capNote, sfmAdj, smallNote, shopHalf, group: hit.group, coatUsed: useCoat, coatNote, unsure,
     url: c.url, page: c.page, brand: c.brand, series: c.series, catalog: c.catalog, derived: [],
   };
 }
