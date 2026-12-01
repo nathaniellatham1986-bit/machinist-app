@@ -647,8 +647,8 @@ console.log('estimate tests ok');
       if (cover === '316') assert.ok(c.materials.includes('ss316') && !c.materials.includes('ss304'), f);
       else if (cover === 'both') assert.ok(c.materials.includes('ss304') && c.materials.includes('ss316'), f + ' ' + (c.sourceGroup || '').slice(0, 60));
       else assert.ok(c.materials.includes('ss304') && !c.materials.includes('ss316'), cover + ' ' + f); })); }
-  assert.equal(n, 139766);
-  assert.equal(h.digest('hex'), '5d14c5e79453ca899800fd81737c6fb70446dcd4413d2876e85e8a8814283a7d'); // all ranged Mitsubishi derived rows split per printed size (maker-once)
+  assert.equal(n, 139778);
+  assert.equal(h.digest('hex'), 'c7312726f4ba2bd319ac87e75ed5810ab20eccffe79d001c4a24598cc8b50601'); // all ranged Mitsubishi derived rows split per printed size (maker-once)
   console.log('304/316 split tests pass'); }
 // Iscar CNMG 432-TF IC908 box label: ISO P range only. Midpoint of the printed range; no M/K/S/H/N numbers; TBD stub gone.
 { const { pick, matchMat } = await import('./calc.js');
