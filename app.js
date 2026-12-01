@@ -486,6 +486,7 @@ function run() { tapBox(); updateFindLink(); favMark();
   if (gq?.warn) w += `<div class="out"><span class="warn">${esc(gq.warn)}</span></div>`;
   if (gq?.caution) w += `<div class="out"><span class="amb">${esc(gq.caution)}</span></div>`;
   if (gq?.hardNote) w += `<div class="out"><span class="amb">${esc(gq.hardNote)}</span></div>`;
+  if (gq?.smallNote) w += `<div class="out" id="smallNote"><span class="amb">${esc(gq.smallNote)}</span><br><span class="mut">${esc(gq.shopHalf)}</span></div>`;
   if (gq?.note) w += `<div class="out"><span class="mut">${esc(gq.note)}</span></div>`; // gray
   const held = curTool();
   const rv = held && matSel() ? [...new Set((held.conditions || []).filter(c => c.review && isoOk(c)).map(c => c.review))] : []; // rows held back by holdReview

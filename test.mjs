@@ -1047,6 +1047,17 @@ console.log('estimate tests ok');
           if (coat === 'uncoated') { assert.match(q.sfmAdj, /^Hertel \+25% for cobalt \(p\. 1: "Uncoated Cobalt End Mills: Increase speed by 25%"\)/, n); assert.match(q.text, /DERIVED speed: Hertel \+25% for cobalt/, n); }
           else assert.equal(q.sfmAdj, '', n); }
       { const h = gq('mill', 'hss', 'in718', 0.5); assert.equal(Math.round(h.sfm), 7); assert.equal(h.sfmAdj, ''); } // the Hertel Inconel HSS row itself is unchanged
+      // Small-tool note (ME, Dec 1): Hertel prints one chip load for every size. On 1/8 in and under keep the printed number, flag it, give ME's half as shop advice.
+      { const s = gq('mill', 'hss', 'ti64', 0.125);
+        assert.equal(s.brand, 'Hertel'); assert.equal(+s.fpt.toFixed(5), 0.0045); assert.equal(Math.round(s.sfm), 55);
+        assert.equal(s.smallNote, 'Maker prints one chip load for all sizes — heavy for small tools.');
+        assert.equal(s.shopHalf, 'Shop advice (ME): start about half — .00225 in/tooth. Not a catalog number.');
+        assert.ok(gq('mill', 'hss', 'ti64', 0.0625).smallNote);
+        const big = gq('mill', 'hss', 'ti64', 0.1875); assert.equal(big.smallNote, ''); assert.equal(big.shopHalf, '');
+        assert.equal(gq('mill', 'hss', 'in718', 0.5).smallNote, '');
+        for (const id of ['ti64', 'p-mild', 'al6061', 'ss304']) assert.equal(gq('mill', 'carbide', id, 0.125).smallNote, '', id); // carbide rows print per size
+        assert.equal(gq('drill', 'hss', 'ti64', 0.125).smallNote ?? '', '');
+        assert.match(fs.readFileSync('app.js', 'utf8'), /gq\?\.smallNote\) w \+= `<div class="out" id="smallNote"><span class="amb">\$\{esc\(gq\.smallNote\)\}<\/span><br><span class="mut">\$\{esc\(gq\.shopHalf\)\}/); }
       assert.match(fs.readFileSync("app.js", "utf8"), /gq\?\.sfmAdj \? `<span class="r3w">ESTIMATE · DERIVED: \$\{esc\(gq\.sfmAdj\)\}/);
       // HSS never takes a (faster) cobalt row unless the material asks (sibFirst, D2 only): ductile HSS stays on its ISO-K HSS rows.
       { const q = gq('mill', 'hss', 'ductile-iron', 0.5); assert.doesNotMatch(q.text, /HSS-Co \(cobalt\) row for it used/); assert.ok(q.sfm <= 120); }
