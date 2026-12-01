@@ -490,10 +490,10 @@ export function genericQuote({ baseline, mode, kind, sub = 'hss', coat = 'uncoat
     if (mild && !mild.group && mild.c.sfm < sfm) { sfm = mild.c.sfm; capNote = `Capped at mild steel: ${fmt(sfm)} SFM from ${mild.c.brand} ${mild.c.series}${pageNum(mild.c.page) ? ' p. ' + pageNum(mild.c.page) : ''} (derived, not printed for 4140; 4140 row prints ${fmt(c.sfm)})`; }
   }
   // Cobalt card served by Hertel's HSS end-mill sheet: Hertel prints "Uncoated Cobalt End Mills: Increase speed by 25%" under that table (p.1).
-  // Applied to speed only, uncoated cobalt only (the printed scope), labeled DERIVED (ME, App Build, Dec 1).
+  // Applied to speed only, labeled DERIVED (ME, App Build, Dec 1). Coated cobalt (AlTiN etc.) gets the same +25% number and no extra coating bump (ME, Dec 1; Nathaniel "Go").
   let sfmAdj = '';
-  if (mode === 'mill' && useSub === 'cobalt' && useCoat === 'uncoated' && c.sub === 'hss' && /^Hertel/.test(c.brand) && /High Speed Steel End Mills/.test(c.series)) {
-    sfm = c.sfm * 1.25; sfmAdj = `Hertel +25% for cobalt (p. ${pageNum(c.page) || 1}: "Uncoated Cobalt End Mills: Increase speed by 25%"): ${fmt(c.sfm)} printed HSS × 1.25 = ${+sfm.toFixed(2)}${Number.isInteger(+sfm.toFixed(2)) ? '' : `, shown ${fmt(sfm)}`} SFM`; }
+  if (mode === 'mill' && useSub === 'cobalt' && c.sub === 'hss' && /^Hertel/.test(c.brand) && /High Speed Steel End Mills/.test(c.series)) {
+    sfm = c.sfm * 1.25; sfmAdj = `Hertel +25% for cobalt (p. ${pageNum(c.page) || 1}: "Uncoated Cobalt End Mills: Increase speed by 25%"): ${fmt(c.sfm)} printed HSS × 1.25 = ${+sfm.toFixed(2)}${Number.isInteger(+sfm.toFixed(2)) ? '' : `, shown ${fmt(sfm)}`} SFM${useCoat !== 'uncoated' ? ' (no extra coating bump)' : ''}`; }
   const matWord = { hss: 'HSS', cobalt: 'cobalt', carbide: 'carbide' }[useSub] || useSub;
   // Stainless: the chip load shown is the floor (ME, App Build): rubbing work-hardens it.
   // HSS/cobalt end mill 3/8 in and up in steel on a printed chip load of .0010 or less (ME, App Build): say it's light; never a made-up number.
