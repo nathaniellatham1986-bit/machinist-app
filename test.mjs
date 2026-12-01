@@ -1028,9 +1028,9 @@ console.log('estimate tests ok');
         assert.ok(q && q.group, 'D2 with no D2 row should use the ISO-group fallback');
         assert.match(q.text, /Group number \(ISO P\)/);
         assert.doesNotMatch(q.text, /H13Maker|H13Only/); }
-      // D2 cobalt end mill: Hertel's plain-HSS D2 row (35 SFM), labeled, never the ISO-P low-alloy / 41xx roughing row (115-128 SFM).
+      // D2 cobalt end mill: Hertel's plain-HSS D2 row (35 SFM printed, +25% for cobalt = 44), labeled, never the ISO-P low-alloy / 41xx roughing row (115-128 SFM).
       for (const coat of ['uncoated', 'altin']) for (const d of [0.125, 0.5, 1]) { const q = gq('mill', 'cobalt', 'd2-ann', d, { coat });
-        assert.ok(q && !q.group, 'D2 cobalt group fallback ' + d); assert.match(q.text, /D2/); assert.match(q.text, /plain HSS row for it used/); assert.equal(Math.round(q.sfm), coat === 'uncoated' ? 44 : 35); assert.doesNotMatch(q.text, /41xx|WMG P2/); }
+        assert.ok(q && !q.group, 'D2 cobalt group fallback ' + d); assert.match(q.text, /D2/); assert.match(q.text, /plain HSS row for it used/); assert.equal(Math.round(q.sfm), 44); /* Hertel +25% for cobalt, coated too (ME, Dec 1) */ assert.doesNotMatch(q.text, /41xx|WMG P2/); }
       // D2 tap: the maker's die-steel line (nearest printed class, labeled), not the 1035/1045 row.
       for (const coat of ['uncoated', 'altin']) { const q = gq('tap', 'hss', 'd2-ann', 0.25, { coat, pitch: 0.05 });
         assert.match(q.text, /Die Steel/); assert.match(q.text, /Nearest printed class \(tool steel row\)/); assert.doesNotMatch(q.text, /1035|1045|Group number/); }
@@ -1042,10 +1042,10 @@ console.log('estimate tests ok');
       for (const [id, sfm, fz, rx] of [['p-med', 60, 0.00225, /1030-1055/], ['gray-iron', 55, 0.0025, /Gray, As Cast/], ['in718', 7, 0.0025, /Inconel X, 718/]])
         for (const coat of ['uncoated', 'altin']) for (const d of [0.25, 0.5, 1]) { const q = gq('mill', 'cobalt', id, d, { coat }), n = `${id} cobalt ${coat} ${d}`;
           assert.ok(q && !q.group, n); assert.match(q.text, /No cobalt row printed for this material; plain HSS row for it used/, n); assert.match(q.text, rx, n + ': ' + q.text);
-          assert.equal(Math.round(q.sfm), Math.round(coat === 'uncoated' ? sfm * 1.25 : sfm), n); assert.equal(+q.fpt.toFixed(5), fz, n); assert.doesNotMatch(q.text, /WMG|Titanium|GYG69/, n);
-          // Hertel p.1 prints "Uncoated Cobalt End Mills: Increase speed by 25%": uncoated cobalt only, speed only, labeled DERIVED.
-          if (coat === 'uncoated') { assert.match(q.sfmAdj, /^Hertel \+25% for cobalt \(p\. 1: "Uncoated Cobalt End Mills: Increase speed by 25%"\)/, n); assert.match(q.text, /DERIVED speed: Hertel \+25% for cobalt/, n); }
-          else assert.equal(q.sfmAdj, '', n); }
+          assert.equal(Math.round(q.sfm), Math.round(sfm * 1.25), n); assert.equal(+q.fpt.toFixed(5), fz, n); assert.doesNotMatch(q.text, /WMG|Titanium|GYG69/, n);
+          // Hertel p.1 prints "Uncoated Cobalt End Mills: Increase speed by 25%": speed only, labeled DERIVED. AlTiN cobalt gets the same number, no extra coating bump (ME, Dec 1).
+          assert.match(q.sfmAdj, /^Hertel \+25% for cobalt \(p\. 1: "Uncoated Cobalt End Mills: Increase speed by 25%"\)/, n); assert.match(q.text, /DERIVED speed: Hertel \+25% for cobalt/, n);
+          if (coat === 'uncoated') assert.doesNotMatch(q.sfmAdj, /coating bump/, n); else assert.match(q.sfmAdj, /\(no extra coating bump\)$/, n); }
       { const h = gq('mill', 'hss', 'in718', 0.5); assert.equal(Math.round(h.sfm), 7); assert.equal(h.sfmAdj, ''); } // the Hertel Inconel HSS row itself is unchanged
       // Small-tool note (ME, Dec 1): Hertel prints one chip load for every size. On 1/8 in and under keep the printed number, flag it, give ME's half as shop advice.
       { const s = gq('mill', 'hss', 'ti64', 0.125);
