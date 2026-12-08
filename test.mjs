@@ -1324,8 +1324,12 @@ console.log('estimate tests ok');
   const Q = (mid, op) => genericQuote({ baseline: base, mode: 'turn', kind: 'Insert', sub: 'carbide', coat: 'uncoated', d: 4, iso: g(mid).iso, mat: g(mid), op });
   const turn304 = Q('ss304', null), part304 = Q('ss304', 'Part');
   assert.equal(Math.round(turn304.sfm), 262); assert.ok(Math.abs(turn304.fpt - 0.0138) < 1e-4, 'Turn 304 unchanged');
-  assert.match(part304.series, /duoforcecut – Parting-off/); assert.ok(Math.abs(part304.fpt - 0.0004) < 5e-5, 'Part 304 = low end of Tungaloy printed 0.01-0.05 mm');
-  assert.match(part304.text, /low end of printed range .*parting\/grooving feed depends on blade width/);
+  // Dec 8 parting re-check: Tungaloy DuoForceCut prints 0.01-0.05 mm/rev (p.13 metric; inch edition p.13 prints 0.00039-0.0020 ipr), but it is a Swiss small-part line
+  // (p.1 "small parts of 12 mm or smaller", JVPN parting inserts CW 0.5-1 mm, p.10). Generic 304 parting uses Seco's 3 mm cut-off row for SMG M2 (304, p.770): f .0048 ipr, 390 SFM (p.556).
+  assert.match(part304.series, /Cut-off TGP45/); assert.match(part304.text, /SMG M2 .* w 3 mm/);
+  assert.ok(Math.abs(part304.fpt - 0.0048) < 1e-6, 'Part 304 = Seco printed start feed .0048 ipr, 3 mm insert width');
+  assert.equal(Math.round(part304.sfm), 390);
+  assert.match(part304.text, /Blade width: this row is printed for a 3 mm insert width/);
   const gr304 = Q('ss304', 'Groove'); assert.match(gr304.series, /grooving/i); assert.ok(gr304.fpt < 0.005);
   for (const m of mats) for (const op of ['Part', 'Groove']) { const q = Q(m.id, op); if (!q || q.noBaseline) continue; assert.ok(!/turning/i.test(q.series) || /parting|grooving/i.test(q.series), `${op} ${m.id} uses ${q.series}`); }
   const pl = Q('plastic', 'Part'); assert.ok(pl.noBaseline && /Check the blade width/.test(pl.partWarn));
