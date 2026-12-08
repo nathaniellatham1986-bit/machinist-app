@@ -1183,7 +1183,7 @@ console.log('estimate tests ok');
   console.log('tab reset tests pass'); }
 { // Diameter updates live while typing (ME test, Dec 1): an input handler like Flutes and Max RPM; leaving the box still re-ranks tools.
   const src = fs.readFileSync('app.js', 'utf8');
-  assert.match(src, /\$\('d'\)\.oninput = \(\) => \{ if \(!\(inV\('d'\) > 0\)\) return; TUSER_D = true; if \(mode === 'mill'\) showEng\(\); if \(isGen\(\)\) return fillGeneric\(\); run\(\); \};/);
+  assert.match(src, /\$\('d'\)\.oninput = \(\) => \{ if \(!\(inV\('d'\) > 0\)\) \{[^]*?return; \} TUSER_D = true; if \(mode === 'mill'\) showEng\(\); if \(isGen\(\)\) return fillGeneric\(\); run\(\); \};/);
   assert.match(src, /\$\('d'\)\.onchange = \(\) =>/);
   console.log('live diameter tests pass'); }
 { // Bore has no generic baseline, so it offers no Generic / Unknown brand (ME test, Dec 1)
@@ -1344,3 +1344,15 @@ console.log('estimate tests ok');
   assert.ok(src.includes('const hrTag = (rowTxt.match(/·\\s*(HSM|Rough)\\s*$/i) || [])[1];'), 'generic path flags HSM/Rough rows');
   assert.ok(src.includes("const hr = (`${c.label ?? ''}`.match(/·\\s*(HSM|Rough)\\s*$/i) || [])[1];"), 'known-tool path flags HSM/Rough rows');
   console.log('HSM/Rough amber-flag tests pass'); }
+{ // Items 6-9 (ME shop test, Dec 8)
+  const { matchPart } = await import('./fallback.js');
+  const idx = JSON.parse(fs.readFileSync('data/index.json', 'utf8')), SUM = idx.files.flatMap(f => f.tools.map(t => ({ ...t, key: f.file + '#' + t.i })));
+  assert.equal(matchPart('390', SUM).brand, 'Guhring');
+  assert.equal(matchPart('E2F64', SUM).brand, 'YG-1');
+  assert.ok(matchPart('CNMG 120408', SUM).multi?.length > 1, 'CNMG lists matching tools');
+  const src = fs.readFileSync('app.js', 'utf8'), fb = fs.readFileSync('fallback.js', 'utf8');
+  assert.ok(src.includes('const fracNum ='), 'fraction diameters');
+  assert.ok(src.includes('Enter a diameter above 0'), 'diameter <= 0 clears RPM');
+  assert.ok(src.includes("Using the Turn numbers for ${c ? 'this insert' : 'the generic turning card'}"), 'generic Face shows Turn numbers');
+  assert.ok(fb.includes('Generic carbide insert, turning baseline'), 'Turn generic labeled carbide');
+  console.log('items 6-9 tests pass'); }

@@ -164,7 +164,15 @@ export function noRowLine(tool, mat) {
 // Guhring article numbers start with the series id (maker page Series=205). "205-18,260" maps only when one loaded series owns that id.
 export function matchPart(text, tools) {
   const m = String(text || '').trim().match(/^(\d{3,4})(?:\b|[-/])/);
-  if (!m) return null;
+  if (!m) { // Letter+digit codes (YG-1 E2F64) and insert shapes (CNMG 120408): match the code inside the series name (ME shop test, Dec 8).
+    const tok = String(text || '').trim().toUpperCase().split(/[\s,]+/)[0];
+    if (!/^[A-Z0-9-]{4,}$/.test(tok) || !/[A-Z]/.test(tok)) return null;
+    const hits2 = (tools || []).filter(t => new RegExp(`(^|[^A-Z0-9])${tok.replace(/[-]/g, '\\-')}`).test(String(t.series || '').toUpperCase()));
+    const brands2 = [...new Set(hits2.map(t => t.brand))];
+    if (!hits2.length) return null;
+    if (brands2.length !== 1) return { multi: [...new Set(hits2.map(t => `${t.brand} ${t.series}`))].slice(0, 6), n: hits2.length };
+    return { brand: brands2[0], series: hits2[0].series, key: hits2[0].key, mode: hits2[0].mode || '' };
+  }
   const re = new RegExp(`Series\\s*${m[1]}(?:\\s*/|\\s+|$)`);
   const hits = (tools || []).filter(t => re.test(t.series || ''));
   const brands = [...new Set(hits.map(t => t.brand))];
@@ -558,7 +566,8 @@ export function genericQuote({ baseline, mode, kind, sub = 'hss', coat = 'uncoat
   if (mode === 'mill' && useSub === 'hss' && mat?.id === 'ductile-iron' && hit.group)
     caution = (caution ? caution + ' ' : '') + 'No maker prints an HSS end-mill row for ductile iron. Number shown is an ISO K (cast iron) group number, not a ductile-specific row.';
   let text;
-  if (unsure && useCoat === 'uncoated' && !coatNote && !warn) text = 'Generic HSS uncoated (tool material unknown)';
+  if (mode === 'turn' && unsure) text = `Generic carbide insert, turning baseline${COATED(c.coat) ? ' (source row is a coated carbide grade)' : ''}`;
+  else if (unsure && useCoat === 'uncoated' && !coatNote && !warn) text = 'Generic HSS uncoated (tool material unknown)';
   else if (mode === 'mill') text = `Generic ${matWord} ${z}-fl baseline`;
   else if (mode === 'turn') text = 'Generic carbide insert, turning baseline';
   else if (mode === 'tap') text = 'Generic tap baseline';
