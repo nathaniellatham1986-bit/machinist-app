@@ -22,10 +22,10 @@ export const torqueNeedNm = (hp, rpm) => (hp > 0 && rpm > 0 ? 9549 * hp * 0.7457
 // DERIVED power estimate: MRR x handbook-style unit power per ISO group (not manufacturer data).
 export const UNIT_HP = { P: 1.0, M: 1.2, K: 0.6, N: 0.3, S: 1.8, H: 1.6 };
 const cap = (r, max) => (max && r > max ? [max, true] : [r, false]);
-export function compute({ sfm, d, fpt, z, ae, ap, stickout, maxRpm, maxHp, iso, thinCap = THIN_CAP, thin = true }) {
+export function compute({ sfm, d, fpt, z, ae, ap, stickout, maxRpm, maxHp, iso, thinCap = THIN_CAP, thin = true, rpmD = 0 }) {
   const th = thin ? appliedThin(ae, d, thinCap) : { factor: 1, raw: appliedThin(ae, d, thinCap).raw, capped: false, cap: thinCap > 0 ? thinCap : null };
   const f = fpt * th.factor * stickoutFactor(stickout, d);
-  const [r, capped] = cap(rpm(sfm, d), maxRpm);
+  const [r, capped] = cap(rpm(sfm, rpmD > 0 ? rpmD : d), maxRpm); // rpmD: ball-nose effective diameter (Deff)
   let feed = ipm(r, f, z);
   let hp = feed * ae * ap * (UNIT_HP[iso] ?? 1), hpCapped = false;
   if (maxHp && hp > maxHp) { feed *= maxHp / hp; hp = maxHp; hpCapped = true; }
@@ -146,6 +146,13 @@ export const turnOpsOf = (t, c) => { const o = turnOpOf(t, c), s = `${c?.operati
 // Type by phrase, not substring: 'SUMIBORON', 'counterbore', 'small bore', 'bore and shank type' are not boring tools.
 export const COUNTERBORE = /counter.?bor/i, REAMER = /\bream(er|ing)?s?\b|ReamMeister|\bH-?REAM/i;
 const BORING = /\bboring\b|\bboring bars?\b/i, NOT_BORING = /\bsmall.?bore\b.*\bgrade\b|thread|groov|counter.?bor/i;
+// Ball-end tools by the maker's own name ("Ball Nose", "Ball End", "End Mills - Ball"). Corner-radius and full-radius tools are not ball ends.
+export const BALL_NAME = /ball.?nose|ball end|(?:^|[\s\-–(,])ball(?:$|[\s\-–),])/i;
+export const isBallNose = t => BALL_NAME.test(`${t?.type ?? ''} ${t?.series ?? ''}`);
+// Ball-nose effective cutting diameter from the axial DOC (geometry). Deff = 2·√(ap·(D − ap)) for ap < D/2; Deff = D at ap ≥ D/2.
+export const ballEffDia = (d, ap) => !(d > 0) || !(ap > 0) || ap >= d / 2 ? d : 2 * Math.sqrt(ap * (d - ap));
+// Scallop (cusp) height left between passes of a ball nose at stepover ae (geometry): h = R − √(R² − (ae/2)²), R = D/2.
+export const scallopHeight = (d, ae) => { const r = d / 2; return !(r > 0) || !(ae > 0) || ae >= d ? 0 : r - Math.sqrt(r * r - (ae / 2) ** 2); };
 export const kindOf = t => { const s = `${t.type ?? ''} ${t.series}`, m = t.mode;
   return /thread mill/i.test(s) ? 'Thread mill' : /slitting.?saw/i.test(s) ? 'Slitting saw' : m === 'tap' ? 'Tap' : m === 'bore' ? 'Boring' : m !== 'turn' && COUNTERBORE.test(s) ? 'Counterbore' : m === 'drill' && REAMER.test(s) && !/\bdrills\b/i.test(s) ? 'Reamer'
     : m === 'turn' && BORING.test(s) && !NOT_BORING.test(s) ? 'Boring' : /insert|indexable/i.test(s) || m === 'turn' ? 'Insert' : m === 'drill' ? 'Drill' : 'End mill'; };

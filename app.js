@@ -1,8 +1,8 @@
 import { MODES, migrate, forMode, upsertMachine, dedupeMachines, removeMachine, liveFrom, LATHE_TYPES, showMach, machLimits } from './recall.js';
 import { enhance } from './combo.js';
 import { estimate, borrowOther, ESTIMATES_ON, EST_MODES, RUNG3_ON, sizeTxt } from './estimate.js';
-import { packTool, resolveFeed, genericQuote, preferFinish, radialCovers, thinNote, COAT_LABEL, substrateOf, noRowLine, matchPart } from './fallback.js';
-import { matBad, brandUsable, commonDrillMm, nice, compute, sulph303, medForMild, mildCarbonNote, dropMedWhenLow, dataAt, dataRank, withPairs, holdReview, noDataWhy, sharedPartial, partialListNote, drill, turn, tap, pick, coolModes, COOL_NAMES, shared303, printedAt, printedRun, matchMat, passOf, cutOf, turnOpOf, turnOpsOf, kindOf as kindOf0, INDEXABLE_ON, bodyAt, bodyDc, indexablePair, indexableWocs, millIndexable, tapTypeOf, boreLimit, gradeList, pickGrade, gradesOf, geoName, css, stickoutFactor, usedFzParts, torqueNeedNm, iprFromFz, fzFromPerD, matPref, threadPitchIn, inRange, isTaperThread, threadFeed, pitchCovers, distinctName, lowEnd, drillRank, isGun, isMFDrill, rangeText, classifyOverride, classifyEng, engFrac, drillTier, rowDia, rowExcludes, toolLifeOf, GRADE_ALIASES, resolveMatId } from './calc.js';
+import { packTool, resolveFeed, genericQuote, ballQuote, preferFinish, radialCovers, thinNote, COAT_LABEL, substrateOf, noRowLine, matchPart } from './fallback.js';
+import { matBad, brandUsable, commonDrillMm, nice, compute, sulph303, medForMild, mildCarbonNote, dropMedWhenLow, dataAt, dataRank, withPairs, holdReview, noDataWhy, sharedPartial, partialListNote, drill, turn, tap, pick, coolModes, COOL_NAMES, shared303, printedAt, printedRun, matchMat, passOf, cutOf, turnOpOf, turnOpsOf, kindOf as kindOf0, isBallNose, ballEffDia, scallopHeight, INDEXABLE_ON, bodyAt, bodyDc, indexablePair, indexableWocs, millIndexable, tapTypeOf, boreLimit, gradeList, pickGrade, gradesOf, geoName, css, stickoutFactor, usedFzParts, torqueNeedNm, iprFromFz, fzFromPerD, matPref, threadPitchIn, inRange, isTaperThread, threadFeed, pitchCovers, distinctName, lowEnd, drillRank, isGun, isMFDrill, rangeText, classifyOverride, classifyEng, engFrac, drillTier, rowDia, rowExcludes, toolLifeOf, GRADE_ALIASES, resolveMatId } from './calc.js';
 let PASSNOTE = ''; // Review3 #4: set when the chosen Pass has no rows for this tool
 const $ = id => document.getElementById(id);
 const J = u => fetch(u).then(r => r.json());
@@ -16,6 +16,8 @@ const SUM = idx.files.flatMap(f => f.tools.map(t => ({ ...t, file: f.file, key: 
 const IXON = INDEXABLE_ON && new URLSearchParams(location.search).get('indexable') !== '0';
 const BODY_KIND = { face: 'Face mill', shoulder: 'Shoulder mill', 'high-feed': 'High-feed mill', round: 'Round-insert mill', drill: 'Indexable drill' };
 const kindOf = t => { const b = IXON && (t?.bk ?? t?.bodies?.[0]?.type); return b ? BODY_KIND[b] ?? kindOf0(t) : kindOf0(t); };
+// Tool type filter: 'Ball nose' matches tools the maker names as ball ends (they stay under End mill too).
+const kindHit = (t, kd) => !kd || (kd === 'Ball nose' ? isBallNose(t) : kindOf(t) === kd);
 if (IXON) for (const t of SUM) if (t.bd?.length) Object.assign(t, { ps: t.bd, dr: [Math.min(...t.bd) - 5e-3, Math.max(...t.bd) + 5e-3], dd: (t.bIsos ?? []).flatMap(i => t.bd.map(x => [i, x - 5e-3, x + 5e-3])), fullIsos: t.bIsos ?? [] });
 const DOCS = {};
 const ensure = async key => { const f = key?.split('#')[0]; if (f && !DOCS[f]) { const d = await J('data/' + f); d.tools = d.tools.map(t => withPairs(holdReview(t))); DOCS[f] = d; } };
@@ -196,15 +198,16 @@ function fillKind() { if (isGen()) { const cur = $('kind').value;
     showGen(true); return fillGeneric(); }
   showGen(false);
   const cur = $('kind').value, ks = [...new Set(inMode().filter(t => !$('brand').value || t.brand === $('brand').value).map(kindOf))].sort();
+  if (mode === 'mill' && inMode().some(t => (!$('brand').value || t.brand === $('brand').value) && isBallNose(t)) && !ks.includes('Ball nose')) ks.push('Ball nose');
   $('kind').length = 0; if (ks.length > 1) $('kind').add(new Option('All types', '')); ks.forEach(k => $('kind').add(new Option(k, k)));
   $('kind').value = ks.includes(cur) ? cur : ks.length === 1 ? ks[0] : ''; return fillTool(); }
 const MAXOPT = 300;
 // No tool is picked until both a material and a brand are chosen; then the best match from THAT brand is the default.
 const needMsg = () => !$('iso').value && !$('brand').value ? 'Pick a material and a brand' : !$('iso').value ? 'Pick a material' : !$('brand').value ? 'Pick a brand' : '';
 function fillTool() { if (isGen()) return fillGeneric(); const cur = $('tool').value || KEEP, b = $('brand').value, words = [];
-  const NEED = needMsg(); if (NEED) { fillBrandDia(b ? inMode().filter(t => t.brand === b && (!$('kind').value || kindOf(t) === $('kind').value)) : []); GROUPS = {}; $('tool').length = 0; $('tool').add(new Option(NEED, '')); $('tn').textContent = ''; updateFindLink(); return fillGrade(); }
+  const NEED = needMsg(); if (NEED) { fillBrandDia(b ? inMode().filter(t => t.brand === b && kindHit(t, $('kind').value)) : []); GROUPS = {}; $('tool').length = 0; $('tool').add(new Option(NEED, '')); $('tn').textContent = ''; updateFindLink(); return fillGrade(); }
   const kd = $('kind').value, wantSub = $('genMat') && (mode === 'mill' || mode === 'drill') && !$('genBox').hidden ? ($('genMat').value === 'unsure' || !$('genMat').value ? 'hss' : $('genMat').value) : '';
-  let hits = inMode().filter(t => (!b || t.brand === b) && (!kd || kindOf(t) === kd) && words.every(w => `${t.brand} ${t.series} ${t.type ?? ''}`.toLowerCase().includes(w)));
+  let hits = inMode().filter(t => (!b || t.brand === b) && kindHit(t, kd) && words.every(w => `${t.brand} ${t.series} ${t.type ?? ''}`.toLowerCase().includes(w)));
   if (wantSub) { const dD0 = inV('d'); hits = hits.filter(t => t.key === cur || ((t.sub || 'unspecified') === wantSub && (!dD0 || inRange(t.dr, dD0) !== false))); }
   const iso = matSel()?.iso || $('iso').value, mid = matSel()?.id, rank = t => { const f = t.fullIsos || [];
     const gen = !iso && mode !== 'tap' ? (f.includes('P') ? 0 : .25) + (mode === 'turn' && !(t.pFeed >= .012 && t.pFeed <= .025) ? .2 : 0) : 0; return gen + dataRank(t, mid, iso); };
@@ -215,7 +218,7 @@ function fillTool() { if (isGen()) return fillGeneric(); const cur = $('tool').v
   const r3 = t => r2c(t) + bl(t) + (mode === 'drill' ? drillRank(t, $('cool').value) : 0) + (matSel()?.id === 'ss303' && !t.only303 ? .1 : 0) + (dD ? 20 * drillTier(t, dD, iso) : 0); hits.sort((x, y) => r3(x) - r3(y));
   const noAt = t => !!dD && !out(t) && !dataAt(t, dD, iso), bad = t => dD && out(t) || !!iso && rank(t) >= 2 || noAt(t); // never auto-picked: a default must have manufacturer data at the entered Ø // never auto-picked
   // Grade/coating split: tools that differ only by grade collapse into one geometry entry; the grade picks the member.
-  fillBrandDia(inMode().filter(t => (!b || t.brand === b) && (!kd || kindOf(t) === kd)));
+  fillBrandDia(inMode().filter(t => (!b || t.brand === b) && kindHit(t, kd)));
   GROUPS = {}; const seen = {}; const list = [];
   for (const t of hits) { const g = geo(t), k = t.grade ? `${t.brand}|${g}` : t.key;
     if (seen[k]) { GROUPS[seen[k]].push(t.key); continue; } seen[k] = t.key; GROUPS[t.key] = [t.key]; list.push([t, g]); }
@@ -374,7 +377,7 @@ function fillGeneric() { GENQ = null;
     if (slot && ENG.ae !== 'yours' && !ENG.slotAe) { frac.ae = 1; ENG.ae = 'default'; ENG.slotAe = true; showEng(); }
     else if (!slot && ENG.slotAe) { if (ENG.ae !== 'yours') { frac.ae = 0.25; ENG.ae = 'default'; showEng(); } ENG.slotAe = false; }
     readEng(); }
-  const q = genericQuote({ baseline: BASE, mode, kind: $('kind').value || 'End mill', sub: $('genMat').value === 'unsure' ? 'hss' : $('genMat').value, coat: $('genCoat').value, unsure: $('genMat').value === 'unsure', d, z: +$('z').value || (mode === 'drill' ? 2 : 4), iso, mat, pitch: th?.pitch_in, ae: mode === 'mill' ? frac.ae * d : undefined, ap: mode === 'mill' ? frac.ap * d : inV('apT'), maxRpm: inV('maxRpm'), maxHp: inV('maxHp') });
+  const q = ballQuote({ baseline: BASE, mode, kind: $('kind').value || 'End mill', sub: $('genMat').value === 'unsure' ? 'hss' : $('genMat').value, coat: $('genCoat').value, unsure: $('genMat').value === 'unsure', d, z: +$('z').value || (mode === 'drill' ? 2 : 4), iso, mat, pitch: th?.pitch_in, ae: mode === 'mill' ? frac.ae * d : undefined, ap: mode === 'mill' ? frac.ap * d : inV('apT'), maxRpm: inV('maxRpm'), maxHp: inV('maxHp') });
   if (!q) { $('src').innerHTML = ''; $('cards').innerHTML = '<div class="out"><span class="warn">No baseline is loaded for this selection.</span></div>'; $('bar').innerHTML = '<small>Generic / Unknown</small>'; return; }
   const rowTxt = q.text?.match(/row “([^”]*)”/)?.[1] || '', cutNow = mode === 'mill' ? $('cut').value : '';
   if ((cutNow === 'Side' || cutNow === 'HEM') && /\bslot/i.test(rowTxt)) q.caution = (q.caution ? q.caution + ' ' : '') + `The row used is printed for slotting (“${rowTxt}”); no ${cutNow} row printed for this pick.`;
@@ -442,6 +445,7 @@ function fill() { setupSum();
 }
 // Mill engagement: stored as fraction of D; shown in % / xD or inches.
 const frac = { ae: 0.25, ap: 1 };
+const BALL = () => mode === 'mill' && $('kind').value === 'Ball nose';
 const D = () => inV('d');
 const LK = () => metric ? 25.4 : 1;
 function readEng() { const d = D(); frac.ae = $('aeU').value === 'pct' ? +$('ae').value / 100 : (d ? +$('ae').value / LK() / d : 0);
@@ -498,6 +502,7 @@ function run() { tapBox(); updateFindLink(); favMark();
   if (mode === 'tap' && matSel()?.id === 'd2-hard' && !(gq?.caution || '').includes('No maker prints a tap speed for D2')) w += `<div class="out"><span class="amb">No maker prints a tap speed for D2 at 50–62 HRC (nothing at 58+ HRC). Number shown is the nearest printed row, labeled on the source line.</span></div>`;
   if (mode === 'mill' && matSel()?.id === 'ductile-iron' && !isGen() && substrateOf(curTool()) === 'hss') { const c = curTool()?.conditions?.[$('cond').value], s = `${c?.sourceGroup || ''} ${c?.label || ''} ${c?.material || ''}`; if (!/ductile|nodular|spheroidal/i.test(s)) w += `<div class="out"><span class="amb">No maker prints an HSS end-mill row for ductile iron. Number shown is an ISO K (cast iron) group number, not a ductile-specific row.</span></div>`; }
   if (gq?.hardNote) w += `<div class="out"><span class="amb">${esc(gq.hardNote)}</span></div>`;
+  if (gq?.ballNote) w += `<div class="out"><span class="amb">${esc(gq.ballNote)}</span></div>`;
   if (gq?.smallNote) w += `<div class="out" id="smallNote"><span class="amb">${esc(gq.smallNote)}</span><br><span class="mut">${esc(gq.shopHalf)}</span></div>`;
   if (gq?.note) w += `<div class="out"><span class="mut">${esc(gq.note)}</span></div>`; // gray
   const held = curTool();
@@ -540,9 +545,12 @@ function run() { tapBox(); updateFindLink(); favMark();
   let o = null, extra = '';
   if (v('sfm') && v('fpt') && v('d')) {
     if (mode === 'mill') { const aeIn = frac.ae * v('d'), skipThin = !!(c && radialCovers(c, aeIn, v('d')) && passOf(c) === 'Finish');
-      o = compute({ sfm: v('sfm'), d: v('d'), fpt: v('fpt'), z: v('z'), ae: aeIn, ap: frac.ap * v('d'), stickout: v('so'), maxRpm: v('maxRpm'), maxHp: v('maxHp'), iso: c?.iso || matSel()?.iso, thin: !skipThin });
+      o = compute({ sfm: v('sfm'), d: v('d'), fpt: v('fpt'), z: v('z'), ae: aeIn, ap: frac.ap * v('d'), stickout: v('so'), maxRpm: v('maxRpm'), maxHp: v('maxHp'), iso: c?.iso || matSel()?.iso, thin: !skipThin, rpmD: BALL() ? ballEffDia(v('d'), frac.ap * v('d')) : 0 });
       o.skipThin = skipThin;
       extra = card('Est. power', (o.hp < 1 ? o.hp.toFixed(2) : o.hp.toFixed(1)) + ' HP', `DERIVED · DOC ${ENG.ap === 'mfg' ? 'manufacturer' : ENG.ap === 'yours' ? 'YOUR VALUE' : 'default'}, WOC ${ENG.ae === 'mfg' ? 'manufacturer' : ENG.ae === 'yours' ? 'YOUR VALUE' : ($('cut').value === 'Slot' && frac.ae > 0.99 ? 'full slot' : 'default 25%')} · MRR ${o.mrr.toFixed(3)} in³/min at WOC ${(frac.ae * v('d')).toFixed(3)} × DOC ${(frac.ap * v('d')).toFixed(3)} in`) + (LV?.torqueNm && torqueNeedNm(o.hp, o.rpm) > LV.torqueNm ? (() => { const n = torqueNeedNm(o.hp, o.rpm), ft = LV.torqueU === 'ftlb'; return `<div class="card wide"><div class="b"><span class="warn">Live-tool torque: needs ~${ft ? (n / 1.35582).toFixed(1) + ' ft·lb' : n.toFixed(1) + ' N·m'} at ${Math.round(o.rpm)} RPM, your live tool max ${ft ? (LV.torqueNm / 1.35582).toFixed(1) + ' ft·lb' : LV.torqueNm + ' N·m'} (YOUR VALUE)</span> · reduce DOC/WOC · DERIVED from the power estimate (9549 × kW ÷ RPM)</div></div>`; })() : '') + (o.hpCapped ? `<div class="card wide"><div class="b"><span class="warn">feed cut to fit ${LV?.hp ? 'live-tool HP (YOUR VALUE)' : 'machine HP'}</span></div></div>` : ''); }
+    if (BALL() && v('d') > 0) { const d = v('d'), apIn = frac.ap * d, aeIn = frac.ae * d, de = ballEffDia(d, apIn), sc = scallopHeight(d, aeIn);
+      extra += card('Effective Ø (Deff)', uLen(de, 3), `DERIVED (geometry) · ${apIn >= d / 2 - 1e-9 ? `DOC ${uLen(apIn, 3)} ≥ D/2, so Deff = D` : `DOC ${uLen(apIn, 3)} < D/2: Deff = 2·√(DOC·(D − DOC))`} · RPM holds the SFM at Deff${de < d - 1e-9 ? ` (${(d / de).toFixed(2)}× the RPM at D)` : ''}`)
+        + card('Scallop height', aeIn > 0 && aeIn < d ? uLen(sc, 4) : '—', aeIn > 0 && aeIn < d ? `DERIVED (geometry) · cusp between passes at stepover ${uLen(aeIn, 3)} on a ball R ${uLen(d / 2, 3)}` : 'stepover must be under D'); }
     if (mode === 'drill') o = drill({ sfm: v('sfm'), d: v('d'), ipr: v('fpt'), maxRpm: v('maxRpm') });
     if (mode === 'turn') { o = turn({ sfm: v('sfm'), d: v('d'), ipr: v('fpt'), ap: v('apT'), maxRpm: v('maxRpm') }); extra = TH() || PG() ? '' : card('MRR', metric ? (o.mrr * 16.387).toFixed(1) + ' cm³/min' : o.mrr.toFixed(2) + ' in³/min', 'DERIVED' + (o.capped ? ` at capped ${Math.round(o.sfmActual)} SFM` : ''));
       const d1 = PART() ? 0 : v('fD') || v('d'), cs = css({ sfm: v('sfm'), d0: v('d'), d1, maxRpm: v('maxRpm') });
