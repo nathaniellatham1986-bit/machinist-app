@@ -581,7 +581,9 @@ export function genericQuote({ baseline, mode, kind, sub = 'hss', coat = 'uncoat
 }
 // Ball nose with no printed ball-nose cell for this pick: the square end-mill generic quote stands in, with its own substrate/coating rules, labeled DERIVED.
 export function ballQuote(args) {
-  const q = genericQuote({ ...args, kind: 'Ball nose' });
+  // Only a Mill pick with Tool type Ball nose uses ball-nose cells. Drill, tap, turn and flat end mills get the plain generic quote (ME shop test, Dec 8).
+  if (args.mode !== 'mill' || args.kind !== 'Ball nose') return genericQuote(args);
+  const q = genericQuote(args);
   if (q || args.mode !== 'mill') return q;
   const e = genericQuote({ ...args, kind: 'End mill' });
   return e ? { ...e, ballNote: 'DERIVED: no ball-nose row printed for this pick; square end-mill row used' } : e;

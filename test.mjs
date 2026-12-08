@@ -1305,3 +1305,16 @@ console.log('estimate tests ok');
   const f = ballQuote({ baseline: base, mode: 'mill', kind: 'Ball nose', sub: 'hss', coat: 'uncoated', d: 0.5, z: 4, iso: 'N', mat: g('al6061') });
   assert.match(f.ballNote, /DERIVED: no ball-nose row printed/); assert.match(f.series, /Hertel/);
   console.log('ball nose tests pass', q.sfm, f.sfm); }
+{ // Hotfix (ME shop test, Dec 8): generic Drill, Tap and Turn went blank ("No baseline is loaded") because ballQuote asked for kind Ball nose in every mode.
+  const { ballQuote, genericQuote } = await import('./fallback.js');
+  const base = JSON.parse(fs.readFileSync('data/_baseline.json', 'utf8')), mats = JSON.parse(fs.readFileSync('data/materials.json', 'utf8')).materials, g = id => mats.find(m => m.id === id);
+  for (const [mode, kind] of [['drill', 'Drill'], ['tap', 'Tap'], ['turn', 'Insert']]) {
+    const args = { baseline: base, mode, kind, sub: mode === 'turn' ? 'carbide' : 'hss', coat: 'uncoated', d: 0.5, z: 2, iso: 'M', mat: g('ss304'), pitch: 0.05 };
+    const b = ballQuote(args), q = genericQuote(args);
+    assert.ok(b && b.sfm > 0, mode + ' generic via ballQuote has a speed');
+    assert.equal(b.sfm, q.sfm); assert.equal(b.fpt, q.fpt); assert.equal(b.series, q.series); assert.ok(!b.ballNote, mode + ' has no ball-nose note');
+  }
+  // Flat end-mill generic picks never take a ball-nose row either.
+  const e = ballQuote({ baseline: base, mode: 'mill', kind: 'End mill', sub: 'carbide', coat: 'uncoated', d: 0.5, z: 4, iso: 'N', mat: g('al6061') });
+  assert.ok(!e.ballNote); assert.doesNotMatch(e.series, /S138|S238|ball/i);
+  console.log('generic drill/tap/turn hotfix tests pass'); }
