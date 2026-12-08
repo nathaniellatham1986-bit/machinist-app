@@ -450,7 +450,7 @@ export function hasTinRow(base, q) {
 const COATED = c => !!c && c !== 'uncoated' && c !== 'unspecified';
 const coatPen = (cell, want) => cell === want ? 0 : cell === 'unspecified' ? 1 : want === 'uncoated' || cell === 'uncoated' ? 5 : 3;
 export function genericCell(base, q, mat) {
-  const ok = c => c.mode === q.mode && c.kind === q.kind && c.feedKind === q.feedKind && q.subs.includes(c.sub || 'unspecified') && (q.mode !== 'turn' || c.op === 'Turn');
+  const ok = c => c.mode === q.mode && c.kind === q.kind && c.feedKind === q.feedKind && q.subs.includes(c.sub || 'unspecified') && (q.mode !== 'turn' || c.op === (q.op || 'Turn'));
   const printed = c => c.at || c.dia;
   const diaPen = c => q.mode !== 'drill' ? Math.abs(printed(c) - q.d) : c.dia <= q.d * 1.01 + 1e-9 ? q.d - c.dia : 2 + c.dia - q.d; // drills: nearest size at or below
   // Mills: a printed column more than about 2× the tool stays out (same 2× cap used when the cell is built). YG-1 E2F64 p.5 starts at 3/4 in; its .0025 slotting load is not a 1/8 in number (ME, Dec 1).
@@ -472,7 +472,7 @@ const inchMm = x => `${x.toFixed(3)} in (${(x * 25.4).toFixed(1)} mm)`;
 const INCH_SIZES = [[0.0625, '1/16"'], [0.125, '1/8"'], [0.1875, '3/16"'], [0.25, '1/4"'], [0.3125, '5/16"'], [0.375, '3/8"'], [0.4375, '7/16"'], [0.5, '1/2"'], [0.625, '5/8"'], [0.75, '3/4"'], [1, '1"'], [1.25, '1-1/4"'], [1.5, '1-1/2"'], [2, '2"']];
 const inchSize = x => { const hit = INCH_SIZES.find(([v]) => Math.abs(v - x) < 0.02); if (hit) return hit[1]; const mm = x * 25.4, r = Math.round(mm); return Math.abs(mm - r) < 0.15 ? `${r} mm` : `${+x.toFixed(3)}"`; };
 // Generic / unknown tool: step-5 baseline only. "Not sure" is HSS. Coating unknown uses TiN, else uncoated.
-export function genericQuote({ baseline, mode, kind, sub = 'hss', coat = 'uncoated', unsure = false, d, z = 4, iso, mat = null, ae, ap, pitch, maxRpm = 0, maxHp = 0 }) {
+export function genericQuote({ baseline, mode, kind, sub = 'hss', coat = 'uncoated', unsure = false, d, z = 4, iso, mat = null, ae, ap, pitch, maxRpm = 0, maxHp = 0, op = null }) {
   iso = mat?.iso || iso;
   let useSub = mode === 'turn' ? 'carbide' : mode === 'tap' ? 'hss' : unsure ? 'hss' : (sub || 'hss'), warn = '', caution = '';
   if ((mode === 'mill' || mode === 'drill') && HARD(mat) && (useSub === 'hss' || useSub === 'cobalt')) { warn = 'No maker prints HSS above ~40 HRC — use carbide. Numbers shown are for a carbide tool.'; useSub = 'carbide'; }
@@ -485,8 +485,12 @@ export function genericQuote({ baseline, mode, kind, sub = 'hss', coat = 'uncoat
   }
   if (unsure && (coat === 'uncoated' || coat === '' || coat == null)) useCoat = 'uncoated';
   const subs = mode === 'turn' ? ['carbide', 'unspecified'] : mode === 'tap' ? ['hss', 'cobalt', 'unspecified'] : [useSub];
-  const q = { mode, kind, iso, d, feedKind, coat: useCoat, subs };
+  const q = { mode, kind, iso, d, feedKind, coat: useCoat, subs, op };
   let hit = genericCell(baseline, q, mat), subNote = '';
+  // Part/Groove never reuse the turning chip load (ME shop test, Dec 8: 304 parting showed .0138 IPR). No printed parting/grooving row: no feed, warn.
+  const parting = mode === 'turn' && (op === 'Part' || op === 'Groove');
+  if (parting && !hit) return { sfm: 0, fpt: 0, rpm: 0, ipm: 0, derive: [], text: '', noBaseline: true,
+    partWarn: 'No printed parting/grooving row for this material. No feed shown. Check the blade width and the maker\'s parting table.' };
   // No row for the picked tool material: use the next one that runs no faster (HSS <-> cobalt; carbide -> cobalt/HSS), labeled.
   const ALT = { hss: [['cobalt', 'No plain HSS row printed; HSS-Co (cobalt) row used']], cobalt: [['hss', 'No cobalt row printed; plain HSS row used']],
     carbide: [['cobalt', 'No carbide row printed; cobalt row used (slower than carbide)'], ['hss', 'No carbide row printed; HSS row used (slower than carbide)']] };
@@ -503,6 +507,9 @@ export function genericQuote({ baseline, mode, kind, sub = 'hss', coat = 'uncoat
   if (!hit) return null;
   const c = hit.c;
   let fpt = mode === 'tap' ? (pitch ?? null) : c.feed, at = c.at, colNote = '';
+  // Parting/grooving feed follows the blade width, which the app doesn't know: use the low end of the printed feed range (ME shop test, Dec 8).
+  const partLow = parting && c.feedKind === 'ipr' && c.fRange && c.fRange[0] > 0;
+  if (partLow) fpt = c.fRange[0];
   // Drills: feed from the printed column for this size (same size within 1%), else the nearest printed size below it.
   if (mode === 'drill' && c.cols?.length) {
     const same = c.cols.filter(([x]) => Math.abs(x - d) <= 0.01 * d + 0.0005).sort((p, q) => Math.abs(p[0] - d) - Math.abs(q[0] - d))[0];
@@ -563,7 +570,7 @@ export function genericQuote({ baseline, mode, kind, sub = 'hss', coat = 'uncoat
   const pg = pageNum(c.page);
   const rng = (a, b, d) => `${fmt(a, d)}–${fmt(b, d)}`;
   text += `. Speed: ${c.sfmHi > c.sfm ? `low end of printed range ${rng(c.sfm, c.sfmHi)} SFM` : 'as printed'}`;
-  if (mode !== 'tap' && fpt) text += `; chip load: ${c.fRange ? `middle of printed range ${rng(c.fRange[0], c.fRange[1], 4)}` : 'as printed'}`;
+  if (mode !== 'tap' && fpt) text += `; chip load: ${partLow ? `low end of printed range ${rng(c.fRange[0], c.fRange[1], 4)}; parting/grooving feed depends on blade width, check the blade` : c.fRange ? `middle of printed range ${rng(c.fRange[0], c.fRange[1], 4)}` : 'as printed'}`;
   text += `. Source: ${c.brand} ${c.series}${pg ? ' p. ' + pg : ''}${c.row ? `, row “${c.row}”` : ''}.`;
   if (capNote) text += ' ' + capNote + '.';
   if (sfmAdj) text += ` DERIVED speed: ${sfmAdj}.`;
