@@ -336,6 +336,21 @@ function consider(cell, rowId) {
     CELLS.set(k, list);
   }
 }
+// Printed blade / insert width (mm) of a parting or grooving row.
+// Seco stores it as insertWidth (mm, or inch on the grooving table). Tungaloy Swiss lines are small-part tools: DuoForceCut p.1 "Ideal for machining
+// small parts of 12 mm or smaller diameters", its JVPN parting inserts are CW 0.5-1 mm (p.10); DuoJustCut "Perfect for machining bar stock of ø20 mm or smaller".
+const SWISS_SMALL = /duoforcecut|duojustcut|tinymini|tinyinternal|faceminicut|addinternalcut/i;
+const REF_BLADE = 3; // mm, the blade ME's shop test used (Dec 8)
+function bladeWidth(t, c) {
+  const w = c.insertWidth;
+  if (w) {
+    const k = w.unit === 'in' ? 25.4 : 1, raw = w.value ?? w.label;
+    const nums = String(raw ?? '').match(/\d+(?:\.\d+)?/g)?.map(Number).filter(x => x > 0) ?? [];
+    if (nums.length) return { lo: +(Math.min(...nums) * k).toFixed(2), hi: +(Math.max(...nums) * k).toFixed(2), src: 'printed' };
+  }
+  if (SWISS_SMALL.test(`${t.series ?? ''}`)) return { lo: null, hi: /duojustcut/i.test(t.series ?? '') ? 1.5 : 1, src: 'swiss' };
+  return null;
+}
 export function noteBaseline(t) {
   if (!t?.conditions) return;
   const nm = `${t.series ?? ''} ${t.type ?? ''}`, ball = t.mode === 'mill' && isBallNose(t);
@@ -362,11 +377,21 @@ export function noteBaseline(t) {
     if (tap && !pointRow && /35\s*-\s*45\s*HRC/i.test(c.label ?? '')) { const p35 = t.conditions.find(x => x?.iso === c.iso && x.sfm && /~\s*35\s*HRC/i.test(x.label ?? '')); if (p35) extra.alt = `OSG prints ${p35.sfm.min}${p35.sfm.max > p35.sfm.min ? `–${p35.sfm.max}` : ''} SFM for ~35 HRC (p. ${pageNum(p35.source?.page) || ''}).`; }
     if (sSpan) extra.sfmHi = Math.round(sSpan[1]); if (fSpan) extra.fRange = fSpan.map(x => +x.toFixed(5));
     if (t.mode === 'turn') extra.op = SUPERHARD.test(`${t.series ?? ''} ${t.type ?? ''} ${t.grade ?? ''} ${c.grade ?? ''} ${c.label ?? ''}`) ? 'Superhard' : turnOpOf(t, c);
+    // Blade / insert width printed on parting and grooving rows (Seco "ap = insert width", Tungaloy insert CW). Used to keep Swiss small-part rows off generic parting cards (ME, Dec 8).
+    const bw = t.mode === 'turn' && /^(Part|Groove)$/.test(extra.op) ? bladeWidth(t, c) : null;
+    if (bw) extra.bw = bw;
     // Same ISO group. Plastics (app group O) also take rows that name them under another group (ISCAR files "fiber plastics" under N).
     // Dormer WMG code-only rows (label "WMG P3.2" etc.): p.7 class text is for the known Dormer-tool path only. Do not build per-material generic cells from them, so the generic pick does not follow one maker (ME, Dec 1).
     const dormerWmg = !!c.wmgKnownPath;
     const mats = dormerWmg ? [] : MATS.map(m => [m.id, m.iso === c.iso ? matTier(m, c) : m.iso === 'O' && matchMat(m, c) === 'named' ? matTier(m, c) : null]).filter(([, k]) => k != null);
     const rowId = `${cite.brand}|${cite.series}|${c.label || ''}|${c.iso}|${sfm}`;
+    // Seco SMG table (Turning Navigator p.770): M2 "Low alloy austenitic stainless steels", reference 304; M3 "Medium alloy austenitic stainless steels", reference 316 L.
+    // The row label only carries the code, so link it here for parting/grooving cells (class tier 2, like Sandvik's "Austenitic" lines).
+    if (t.mode === 'turn' && /^(Part|Groove)$/.test(extra.op ?? '') && /seco/i.test(t.brand ?? '')) {
+      const smg = `${c.subgroup ?? ''} ${c.label ?? ''}`.match(/\bSMG (?:v2 )?(M[23])\b/);
+      const id = smg && { M2: 'ss304', M3: 'ss316' }[smg[1]];
+      if (id && !mats.some(([m]) => m === id)) mats.push([id, 2]);
+    }
     const putK = cell => { for (const kind of kinds) { if (!pointRow) consider({ ...cell, kind }, rowId); for (const [mat, tier] of mats) consider({ ...cell, kind, mat, tier }, rowId); } };
     if (tap) { putK({ mode: t.mode, sub, coat, iso: c.iso, dia: 0.5, sfm, feed: null, feedKind: 'pitch', at: 0.5, ...extra, ...cite }); continue; }
     // Drills keep every printed diameter column of the row, so the quote can use the column for the drill asked for.
@@ -395,7 +420,24 @@ export function noteBaseline(t) {
 export function baselineDoc() {
   const cells = [...CELLS.values()].map(list => {
     const best = Math.min(...list.map(x => x.tier ?? 0)), rows = list.filter(x => (x.tier ?? 0) === best);
-    const row = makerMiddle(rows);
+    let row = makerMiddle(rows);
+    // Generic parting/grooving on a Swiss small-part row (Tungaloy DuoForceCut: parting inserts CW 0.5-1 mm, p.10): when another printed row for this
+    // material has a blade/insert width at or near 3 mm and prints a higher feed, use that row (ME, Dec 8). Material fit first (tier), then width closeness.
+    if (row && row.mode === 'turn' && /^(Part|Groove)$/.test(row.op ?? '') && row.bw?.src === 'swiss' && row.mat) {
+      const low = x => x.fRange ? x.fRange[0] : x.feed;
+      const dist = x => x.bw && x.bw.src === 'printed' ? (REF_BLADE < x.bw.lo ? x.bw.lo - REF_BLADE : REF_BLADE > x.bw.hi ? REF_BLADE - x.bw.hi : 0) : Infinity;
+      // Seco SMG codes collide with Sandvik's MC codes (Seco p.770: M1 = 303 free-cutting, N3 = aluminum Si >16%; Sandvik MC M1 = austenitic).
+      // Only Seco SMG M2 (304) and M3 (316 L) are trusted for a named stainless pick; group cells keep the candidate list as built.
+      const smgOk = x => { const m = /\bSMG (?:v2 )?([PMKNSH]\d+)\b/.exec(x.row ?? ''); if (!m || !/seco/i.test(x.brand ?? '')) return true;
+        if (!x.mat) return true;
+        return (x.mat === 'ss304' && m[1] === 'M2') || (x.mat === 'ss316' && m[1] === 'M3'); };
+      const alts = list.filter(x => dist(x) <= 1 + 1e-9 && (x.tier ?? 0) <= 2 && low(x) > low(row) + 1e-9 && smgOk(x));
+      if (alts.length) {
+        const bt = Math.min(...alts.map(x => x.tier ?? 0)), t2 = alts.filter(x => (x.tier ?? 0) === bt);
+        const bd = Math.min(...t2.map(dist)), t3 = t2.filter(x => Math.abs(dist(x) - bd) < 1e-9);
+        row = makerMiddle(t3) || row;
+      }
+    }
     if (!row) return null; const { rowId, ...cell } = row; return cell; }).filter(Boolean);
   const coats = [...new Set(cells.map(c => c.coat))].filter(c => c && c !== 'unspecified').sort();
   const kinds = {};
@@ -581,6 +623,10 @@ export function genericQuote({ baseline, mode, kind, sub = 'hss', coat = 'uncoat
   text += `. Speed: ${c.sfmHi > c.sfm ? `low end of printed range ${rng(c.sfm, c.sfmHi)} SFM` : 'as printed'}`;
   if (mode !== 'tap' && fpt) text += `; chip load: ${partLow ? `low end of printed range ${rng(c.fRange[0], c.fRange[1], 4)}; parting/grooving feed depends on blade width, check the blade` : c.fRange ? `middle of printed range ${rng(c.fRange[0], c.fRange[1], 4)}` : 'as printed'}`;
   text += `. Source: ${c.brand} ${c.series}${pg ? ' p. ' + pg : ''}${c.row ? `, row “${c.row}”` : ''}.`;
+  // Parting/grooving: say which blade / insert width the printed row assumes (ME, Dec 8).
+  if (parting && c.bw?.src === 'printed') text += ` Blade width: this row is printed for a ${c.bw.lo === c.bw.hi ? `${c.bw.lo} mm` : `${c.bw.lo}–${c.bw.hi} mm`} insert width; check your blade.`;
+  else if (parting && c.bw?.src === 'swiss') text += ` Blade width: Swiss small-part tool line (inserts about ${c.bw.hi} mm and under); check your blade.`;
+  else if (parting && fpt) text += ' Blade width: not printed for this row; check your blade.';
   if (capNote) text += ' ' + capNote + '.';
   if (sfmAdj) text += ` DERIVED speed: ${sfmAdj}.`;
   if (colNote) text += ` Drill ${colNote}.`;
