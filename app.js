@@ -1,7 +1,7 @@
 import { MODES, migrate, forMode, upsertMachine, dedupeMachines, removeMachine, liveFrom, LATHE_TYPES, showMach, machLimits } from './recall.js';
 import { enhance } from './combo.js';
 import { estimate, borrowOther, ESTIMATES_ON, EST_MODES, RUNG3_ON, sizeTxt } from './estimate.js';
-import { packTool, resolveFeed, genericQuote, ballQuote, preferFinish, radialCovers, thinNote, COAT_LABEL, substrateOf, noRowLine, matchPart, rowCutTag } from './fallback.js';
+import { packTool, resolveFeed, genericQuote, ballQuote, hemQuote, hemRow, hemRadialLimit, thinIncluded, thinIncludedNote, preferFinish, radialCovers, thinNote, COAT_LABEL, substrateOf, noRowLine, matchPart, rowCutTag } from './fallback.js';
 import { matBad, brandUsable, commonDrillMm, nice, compute, sulph303, medForMild, mildCarbonNote, dropMedWhenLow, dataAt, dataRank, withPairs, holdReview, noDataWhy, sharedPartial, partialListNote, drill, turn, tap, pick, coolModes, COOL_NAMES, shared303, printedAt, printedRun, matchMat, passOf, cutOf, turnOpOf, turnOpsOf, kindOf as kindOf0, isBallNose, ballEffDia, scallopHeight, INDEXABLE_ON, bodyAt, bodyDc, indexablePair, indexableWocs, millIndexable, tapTypeOf, boreLimit, gradeList, pickGrade, gradesOf, geoName, css, stickoutFactor, usedFzParts, torqueNeedNm, iprFromFz, fzFromPerD, matPref, threadPitchIn, inRange, isTaperThread, threadFeed, pitchCovers, distinctName, lowEnd, drillRank, isGun, isMFDrill, rangeText, classifyOverride, classifyEng, engFrac, drillTier, rowDia, rowExcludes, toolLifeOf, GRADE_ALIASES, resolveMatId } from './calc.js';
 let PASSNOTE = ''; // Review3 #4: set when the chosen Pass has no rows for this tool
 const $ = id => document.getElementById(id);
@@ -278,7 +278,7 @@ async function fillCond() {
   $('cqL').hidden = (t?.conditions.length ?? 0) < 25 && !cw.length;
   const gSel = $('gradeL').hidden ? '' : $('grade').value.split('|')[1] ?? '';
   const baseOk = c => (!gSel || gradesOf(t, c).includes(gSel)) && isoOk(c);
-  const cutHit = c => mode !== 'mill' || !$('cut').value || cutOf(c) === $('cut').value;
+  const cutHit = c => mode !== 'mill' || !$('cut').value || cutOf(c) === $('cut').value || ($('cut').value === 'HEM' && hemRow(c, t));
   const relaxCut = !!(mode === 'mill' && $('cut').value && t && !(t.conditions || []).some(c => baseOk(c) && cutHit(c)) && (t.conditions || []).some(baseOk));
   const okP = c => baseOk(c) && (relaxCut || cutHit(c));
   PASSNOTE = $('pass').value && !(t?.conditions || []).some(c => okP(c) && passOf(c) === $('pass').value) && (t?.conditions || []).some(okP) ? `No ${$('pass').value} data for this tool — showing Any.` : '';
@@ -303,7 +303,8 @@ async function fillCond() {
   CUTFALL = null;
   if (relaxCut && t && $('cond').value !== '') { const c = t.conditions[$('cond').value];
     const slot = $('cut').value === 'Slot' && c && cutOf(c) !== 'Slot';
-    CUTFALL = { factor: slot ? 0.75 : 1, cut: $('cut').value, page: c?.source?.page || '', url: c?.source?.url || '', brand: t.brand, series: t.series, rowCut: c ? (cutOf(c) || 'general') : 'general' };
+    if (!($('cut').value === 'HEM' && c && hemRow(c, t)))
+    CUTFALL = { factor: slot ? 0.75 : 1, cut: $('cut').value, page: c?.source?.page || '', url: c?.source?.url || '', brand: t.brand, series: t.series, rowCut: c ? ((hemRow(c, t) ? 'HEM' : cutOf(c)) || 'general') : 'general' };
     if (slot && ENG.ae !== 'yours') { frac.ae = 1; ENG.ae = 'default'; if (typeof showEng === 'function') showEng(); } }
   if (t?.flutes) $('z').value = t.flutes;
   const dNow = inV('d');
@@ -343,7 +344,7 @@ let OUTROW = false; // drill row printed for another Ø (set in fill, read in ru
 function mfgEng(c, d) { if (!c) return {}; const r = {}, u = c.ap ? toIn(1, c.ap.unit) : 1;
   const apIn = c.ap ? (c.ap.value ?? (c.ap.min != null ? (c.ap.min + c.ap.max) / 2 : c.ap.max)) * u : null;
   if (c.apx) r.ap = c.apx; else if (apIn != null && d) r.ap = apIn / d; if (apIn != null) r.apIn = apIn;
-  if (c.woc) r.ae = c.woc; else if (c.aex) r.ae = c.aex; else if (cutOf(c) === 'Slot') r.ae = 1; return r; }
+  if (c.woc) r.ae = c.woc; else if (c.aex) r.ae = c.aex; else if (hemRow(c) && hemRadialLimit(c)) r.ae = hemRadialLimit(c); else if (cutOf(c) === 'Slot') r.ae = 1; return r; }
 function prefillEng(t, c, d) { const k = `${$('tool').value}|${$('cond').value}|${d}`; if (k === ENG.key) return; ENG.key = k;
   const m = mfgEng(c, d); ESPEC = engSpec(c, d);
   if (mode === 'mill') { if (m.ae != null) { frac.ae = m.ae; ENG.ae = 'mfg'; } else if (ENG.ae !== 'yours' && $('cut').value === 'Slot') { frac.ae = 1; ENG.ae = 'default'; } else if (ENG.ae === 'mfg') { frac.ae = 0.25; ENG.ae = 'default'; }
@@ -386,10 +387,18 @@ function fillGeneric() { GENQ = null;
     if (slot && ENG.ae !== 'yours' && !ENG.slotAe) { frac.ae = 1; ENG.ae = 'default'; ENG.slotAe = true; showEng(); }
     else if (!slot && ENG.slotAe) { if (ENG.ae !== 'yours') { frac.ae = 0.25; ENG.ae = 'default'; showEng(); } ENG.slotAe = false; }
     readEng(); }
-  const q = ballQuote({ baseline: BASE, mode, kind: $('kind').value || 'End mill', sub: $('genMat').value === 'unsure' ? 'hss' : $('genMat').value, coat: $('genCoat').value, unsure: $('genMat').value === 'unsure', d, z: +$('z').value || (mode === 'drill' ? 2 : 4), iso, mat, pitch: th?.pitch_in, ae: mode === 'mill' ? frac.ae * d : undefined, ap: mode === 'mill' ? frac.ap * d : inV('apT'), maxRpm: inV('maxRpm'), maxHp: inV('maxHp'), op: mode === 'turn' && /^(Part|Groove)$/.test($('top').value) ? $('top').value : null });
+  const hemGen = mode === 'mill' && $('cut').value === 'HEM' && ($('kind').value || 'End mill') === 'End mill';
+  const q = (hemGen ? hemQuote : ballQuote)({ baseline: BASE, mode, kind: $('kind').value || 'End mill', sub: $('genMat').value === 'unsure' ? 'hss' : $('genMat').value, coat: $('genCoat').value, unsure: $('genMat').value === 'unsure', d, z: +$('z').value || (mode === 'drill' ? 2 : 4), iso, mat, pitch: th?.pitch_in, ae: mode === 'mill' ? frac.ae * d : undefined, ap: mode === 'mill' ? frac.ap * d : inV('apT'), maxRpm: inV('maxRpm'), maxHp: inV('maxHp'), op: mode === 'turn' && /^(Part|Groove)$/.test($('top').value) ? $('top').value : null });
   if (q?.noBaseline) { $('src').innerHTML = ''; $('cards').innerHTML = `<div class="out"><span class="warn" style="font-size:20px">${q.partWarn}</span></div>`; $('bar').innerHTML = `<small>${$('top').value}: no feed</small>`; return; }
   if (!q) { $('src').innerHTML = ''; $('cards').innerHTML = '<div class="out"><span class="warn">No baseline is loaded for this selection.</span></div>'; $('bar').innerHTML = '<small>Generic / Unknown</small>'; return; }
   const rowTxt = q.text?.match(/row “([^”]*)”/)?.[1] || '', cutNow = mode === 'mill' ? $('cut').value : '';
+  // Cut = HEM: printed engagement of the HEM row fills WOC/DOC unless you typed one.
+  if (hemGen && q.hem) {
+    if (q.hemAe > 0 && ENG.ae !== 'yours') { frac.ae = q.hemAe; ENG.ae = 'mfg'; }
+    if (q.hemAp > 0 && ENG.ap !== 'yours') { frac.ap = q.hemAp; ENG.ap = 'mfg'; }
+    showEng();
+  } else if (ENG.hemSet) { if (ENG.ae === 'mfg') { frac.ae = 0.25; ENG.ae = 'default'; } if (ENG.ap === 'mfg') { frac.ap = 1; ENG.ap = 'default'; } showEng(); }
+  ENG.hemSet = !!(hemGen && q.hem && ((q.hemAe > 0 && ENG.ae === 'mfg') || (q.hemAp > 0 && ENG.ap === 'mfg')));
   if ((cutNow === 'Side' || cutNow === 'HEM') && /\bslot/i.test(rowTxt)) q.caution = (q.caution ? q.caution + ' ' : '') + `The row used is printed for slotting (“${rowTxt}”); no ${cutNow} row printed for this pick.`;
   // HSM / Rough rows only when the cut matches (ME shop test, Dec 8: generic ball-nose D2 hardened took Kyocera 56B's HSM row, 800 SFM). Otherwise flag amber.
   const hrTag = rowCutTag(rowTxt);
@@ -529,6 +538,7 @@ function run() { tapBox(); updateFindLink(); favMark();
   if (mode === 'mill' && matSel()?.id === 'ductile-iron' && !isGen() && substrateOf(curTool()) === 'hss') { const c = curTool()?.conditions?.[$('cond').value], s = `${c?.sourceGroup || ''} ${c?.label || ''} ${c?.material || ''}`; if (!/ductile|nodular|spheroidal/i.test(s)) w += `<div class="out"><span class="amb">No maker prints an HSS end-mill row for ductile iron. Number shown is an ISO K (cast iron) group number, not a ductile-specific row.</span></div>`; }
   if (gq?.hardNote) w += `<div class="out"><span class="amb">${esc(gq.hardNote)}</span></div>`;
   if (gq?.ballNote) w += `<div class="out"><span class="amb">${esc(gq.ballNote)}</span></div>`;
+  if (gq?.hemNote) w += `<div class="out"><span class="amb">${esc(gq.hemNote)}</span></div>`;
   if (gq?.smallNote) w += `<div class="out" id="smallNote"><span class="amb">${esc(gq.smallNote)}</span><br><span class="mut">${esc(gq.shopHalf)}</span></div>`;
   if (gq?.note) w += `<div class="out"><span class="mut">${esc(gq.note)}</span></div>`; // gray
   const held = curTool();
@@ -571,9 +581,9 @@ function run() { tapBox(); updateFindLink(); favMark();
   srcC += v('fpt') ? card(fk, uFeed(v('fpt')), fB + (mode !== 'tap' && !TH() && FD?.est ? (ovc('fpt').state === 'out' ? ` · ESTIMATE was ${uFeed(FD.def)}` : '') : mode !== 'tap' && !TH() && ovc('fpt').state !== 'mfr' && FD ? ` · manufacturer ${fmt(FD, 4)}` : ''), (mode !== 'tap' && !TH() ? ovCls(ovc('fpt')) : '') + (fSt === 'r3' ? ' wide' : ''), FD && mode !== 'tap' && !TH() ? 'fpt' : '', FD?.est ? 'Reset to estimate' : null) : (TH() && !threadPitchIn(+$('tpi').value, $('pitchU').value) ? card(fk, 'Enter TPI', 'Feed per rev = thread pitch; type the TPI (or pitch) above', 'none') : card(fk, '—', half || (mode !== 'tap' ? noEst || 'no feed printed for this selection' : ''), 'none'));
   let o = null, extra = '';
   if (v('sfm') && v('fpt') && v('d')) {
-    if (mode === 'mill') { const aeIn = frac.ae * v('d'), skipThin = !!(c && radialCovers(c, aeIn, v('d')) && passOf(c) === 'Finish');
+    if (mode === 'mill') { const aeIn = frac.ae * v('d'), thinIn = !!(c ? thinIncluded(c) && hemRow(c, t) : gq?.hem && gq.thinIn), skipThin = thinIn || !!(c && radialCovers(c, aeIn, v('d')) && passOf(c) === 'Finish');
       o = compute({ sfm: v('sfm'), d: v('d'), fpt: v('fpt'), z: v('z'), ae: aeIn, ap: frac.ap * v('d'), stickout: v('so'), maxRpm: v('maxRpm'), maxHp: v('maxHp'), iso: c?.iso || matSel()?.iso, thin: !skipThin, rpmD: BALL() ? ballEffDia(v('d'), frac.ap * v('d')) : 0 });
-      o.skipThin = skipThin;
+      o.skipThin = skipThin; o.thinIn = thinIn;
       extra = card('Est. power', metric ? (o.hp * 0.7457).toFixed(2) + ' kW' : (o.hp < 1 ? o.hp.toFixed(2) : o.hp.toFixed(1)) + ' HP', `DERIVED · DOC ${ENG.ap === 'mfg' ? 'manufacturer' : ENG.ap === 'yours' ? 'YOUR VALUE' : 'default'}, WOC ${ENG.ae === 'mfg' ? 'manufacturer' : ENG.ae === 'yours' ? 'YOUR VALUE' : ($('cut').value === 'Slot' && frac.ae > 0.99 ? 'full slot' : 'default 25%')} · MRR ${metric ? (o.mrr * 16.387).toFixed(1) + ' cm³/min' : o.mrr.toFixed(3) + ' in³/min'} at WOC ${uLen(frac.ae * v('d'), 3)} × DOC ${uLen(frac.ap * v('d'), 3)}`) + (LV?.torqueNm && torqueNeedNm(o.hp, o.rpm) > LV.torqueNm ? (() => { const n = torqueNeedNm(o.hp, o.rpm), ft = LV.torqueU === 'ftlb'; return `<div class="card wide"><div class="b"><span class="warn">Live-tool torque: needs ~${ft ? (n / 1.35582).toFixed(1) + ' ft·lb' : n.toFixed(1) + ' N·m'} at ${Math.round(o.rpm)} RPM, your live tool max ${ft ? (LV.torqueNm / 1.35582).toFixed(1) + ' ft·lb' : LV.torqueNm + ' N·m'} (YOUR VALUE)</span> · reduce DOC/WOC · DERIVED from the power estimate (9549 × kW ÷ RPM)</div></div>`; })() : '') + (o.hpCapped ? `<div class="card wide"><div class="b"><span class="warn">feed cut to fit ${LV?.hp ? 'live-tool HP (YOUR VALUE)' : 'machine HP'}</span></div></div>` : ''); }
     if (BALL() && v('d') > 0) { const d = v('d'), apIn = frac.ap * d, aeIn = frac.ae * d, de = ballEffDia(d, apIn), sc = scallopHeight(d, aeIn);
       extra += card('Effective Ø (Deff)', uLen(de, 3), `DERIVED (geometry) · ${apIn >= d / 2 - 1e-9 ? `DOC ${uLen(apIn, 3)} ≥ D/2, so Deff = D` : `DOC ${uLen(apIn, 3)} < D/2: Deff = 2·√(DOC·(D − DOC))`} · RPM holds the SFM at Deff${de < d - 1e-9 ? ` (${(d / de).toFixed(2)}× the RPM at D)` : ''}`)
@@ -591,7 +601,8 @@ function run() { tapBox(); updateFindLink(); favMark();
     const namedEst = !!(SP?.est?.text || FD?.est?.text);
     const calc = usesR3 ? (namedEst ? '<span class="r3w">ESTIMATE</span>' : '<span class="r3w">uses an other-maker estimate, not this tool\'s number</span>') : SP?.est || FD?.est ? '<span class="estw">uses an ESTIMATE</span>' : ''; // Review3 #16: one CALCULATED note under the results
     const fzP = mode === 'mill' && !o.skipThin ? usedFzParts(frac.ae * v('d'), v('d'), v('so')) : [], soN = mode === 'mill' ? `${calc ? ' · ' : ''}<b>Using ${uFeed(o.fpt)} ${UL()}/t</b>${fzP.length ? ` (${fzP.map(s => `<span class="${s.startsWith('thinning') ? (o.thin?.capped ? 'warn' : 'mut') : s.startsWith('stickout') ? 'warn' : ''}">${s}</span>`).join(', ')}) · DERIVED (app's rule, not manufacturer)` : ' (catalog chip load, no adjustments)'}` : '';
-    if (mode === 'mill' && o.thin && o.thin.factor > 1 + 1e-6) { const note = thinNote({ brand: t?.brand || SP?.est?.brand || 'the maker', ae: frac.ae * v('d'), d: v('d'), fpt: v('fpt'), th: o.thin }); w += o.thin.capped ? `<div class="out"><span class="warn">${esc(note)}</span></div>` : `<div class="mut" style="margin-top:10px">${esc(note)}</div>`; }
+    if (mode === 'mill' && o.thinIn) w += `<div class="mut" style="margin-top:10px">${esc(thinIncludedNote(c ? t?.brand : gq?.brand))}</div>`;
+    else if (mode === 'mill' && o.thin && o.thin.factor > 1 + 1e-6) { const note = thinNote({ brand: t?.brand || SP?.est?.brand || 'the maker', ae: frac.ae * v('d'), d: v('d'), fpt: v('fpt'), th: o.thin }); w += o.thin.capped ? `<div class="out"><span class="warn">${esc(note)}</span></div>` : `<div class="mut" style="margin-top:10px">${esc(note)}</div>`; }
     const boreRpmB = mode === 'bore' ? `DERIVED from SFM at the bore diameter (the hole being cut) ${uLen(v('d'))}` : '';
     const boreIpmB = mode !== 'bore' ? '' : boreFz ? `DERIVED: RPM × feed/tooth × ${v('z') || 1} cutting edge${(v('z') || 1) === 1 ? '' : 's'}. Feed is the manufacturer per-tooth value` : 'DERIVED: RPM × feed/rev. Feed is the manufacturer per-rev value';
     cards += (mode === 'mill' && LV && iprFromFz(v('fpt'), v('z')) ? card(metric ? 'Feed mm/rev' : 'Feed IPR', uFeed(iprFromFz(v('fpt'), v('z'))), 'DERIVED (printed chip load × Z flutes) · for the lathe live-tool feed') : '') + card('RPM', Math.round(o.rpm), [(o.capped ? `<span class="warn">${capLbl(LV?.rpm)}</span>` : ''), calc, boreRpmB].filter(Boolean).join(' · ')) + (TH() ? '' : card(FPL, uIpm(o.ipm, mode === 'mill' ? 1 : 2), [calc + soN, boreIpmB].filter(Boolean).join(' · '))) + extra;
