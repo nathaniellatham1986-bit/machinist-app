@@ -382,6 +382,10 @@ function fillGeneric() { GENQ = null;
   if (!q) { $('src').innerHTML = ''; $('cards').innerHTML = '<div class="out"><span class="warn">No baseline is loaded for this selection.</span></div>'; $('bar').innerHTML = '<small>Generic / Unknown</small>'; return; }
   const rowTxt = q.text?.match(/row “([^”]*)”/)?.[1] || '', cutNow = mode === 'mill' ? $('cut').value : '';
   if ((cutNow === 'Side' || cutNow === 'HEM') && /\bslot/i.test(rowTxt)) q.caution = (q.caution ? q.caution + ' ' : '') + `The row used is printed for slotting (“${rowTxt}”); no ${cutNow} row printed for this pick.`;
+  // HSM / Rough rows only when the cut matches (ME shop test, Dec 8: generic ball-nose D2 hardened took Kyocera 56B's HSM row, 800 SFM). Otherwise flag amber.
+  const hrTag = (rowTxt.match(/·\s*(HSM|Rough)\s*$/i) || [])[1];
+  if (hrTag && mode === 'mill') { const isHsm = /^HSM$/i.test(hrTag), matches = isHsm ? cutNow === 'HEM' : $('pass').value === 'Rough';
+    if (!matches) q.caution = (q.caution ? q.caution + ' ' : '') + `The row used is printed for ${isHsm ? 'HSM (light radial engagement)' : 'roughing'} (“${rowTxt}”). ${isHsm ? 'Use it only for a low-WOC HSM cut (Cut = HEM).' : 'Use it only when Pass = Rough.'} Check before running these numbers.`; }
   if (TH() && q.text) q.text = q.text.replace(/; chip load: .*?(?=\. Source)/, '; feed/rev = thread pitch from the TPI/pitch field (the turning chip load is not used)');
   GENQ = { ...q, mode }; SP = asEst(q, q.sfm); FD = q.fpt ? asEst(q, q.fpt) : null; defs = { sfm: q.sfm, fpt: q.fpt ?? null };
   setIn('sfm', q.sfm); if (mode !== 'tap') setIn('fpt', q.fpt || '');
@@ -501,6 +505,9 @@ function run() { tapBox(); updateFindLink(); favMark();
   const v = inV, tag = k => mine(k) && $(k).value ? ' <span class="tag warn">YOUR VALUE, NOT MANUFACTURER</span>' : '';
   const c = curTool()?.conditions[$('cond').value];
   let w = '';
+  if (mode === 'mill' && c && !isGen()) { const hr = (`${c.label ?? ''}`.match(/·\s*(HSM|Rough)\s*$/i) || [])[1];
+    if (hr) { const isHsm = /^HSM$/i.test(hr), matches = isHsm ? $('cut').value === 'HEM' : $('pass').value === 'Rough';
+      if (!matches) w += `<div class="out"><span class="amb">This row is printed for ${isHsm ? 'HSM (light radial engagement)' : 'roughing'} (“${esc(c.label)}”). ${isHsm ? 'Use it only for a low-WOC HSM cut (Cut = HEM).' : 'Use it only when Pass = Rough.'} Check before running these numbers.</span></div>`; } }
   const gq = GENQ && GENQ.mode === mode && (isGen() || ((mode === 'mill' || mode === 'drill') && !$('tool').value)) ? GENQ : null;
   if (gq?.warn) w += `<div class="out"><span class="warn">${esc(gq.warn)}</span></div>`;
   if (gq?.caution) w += `<div class="out"><span class="amb">${esc(gq.caution)}</span></div>`;
