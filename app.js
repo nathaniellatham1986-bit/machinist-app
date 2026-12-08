@@ -31,7 +31,12 @@ const R3ON = RUNG3_ON && q.get('r3') !== '0'; // kill switch: ?r3=0 disables oth
 // Units: values are kept in inches internally; metric only changes what is shown/typed.
 let metric = false; const LEN = ['d', 'fD', 'so', 'apT', 'hd', 'bd', 'len'];
 const UF = k => !metric ? 1 : LEN.includes(k) || k === 'fpt' ? 25.4 : k === 'sfm' ? 0.3048 : 1;
-const inV = k => (+$(k).value || 0) / UF(k);
+// Diameter accepts fractions typed as text: 3/4, 1-1/2, 1 1/2 (ME shop test, Dec 8).
+const fracNum = s => { s = String(s ?? '').trim().replace(',', '.'); let m;
+  if ((m = s.match(/^(\d+)\s*[-\s]\s*(\d+)\s*\/\s*(\d+)$/))) return +m[3] ? +m[1] + +m[2] / +m[3] : NaN;
+  if ((m = s.match(/^(\d+)\s*\/\s*(\d+)$/))) return +m[2] ? +m[1] / +m[2] : NaN;
+  return +s; };
+const inV = k => (k === 'd' ? (fracNum($(k).value) || 0) : (+$(k).value || 0)) / UF(k);
 const setIn = (k, x) => { $(k).value = x === '' || x == null ? '' : +(x * UF(k)).toFixed(k === 'sfm' ? 0 : k === 'fpt' ? (metric ? 4 : 5) : metric ? 3 : 4); };
 const UL = () => metric ? 'mm' : 'in', uLen = (x, dp = 4) => metric ? (x * 25.4).toFixed(Math.max(dp - 2, 1)) + ' mm' : x.toFixed(dp) + ' in';
 const uSp = x => metric ? Math.round(x * 0.3048) : Math.round(x), uFeed = (x, dp = 4) => metric ? (x * 25.4).toFixed(Math.max(dp - 1, 2)) : x.toFixed(dp), uIpm = (x, dp = 1) => metric ? Math.round(x * 25.4) : x.toFixed(dp);
@@ -204,7 +209,9 @@ function fillKind() { if (isGen()) { const cur = $('kind').value;
 const MAXOPT = 300;
 // No tool is picked until both a material and a brand are chosen; then the best match from THAT brand is the default.
 const needMsg = () => !$('iso').value && !$('brand').value ? 'Pick a material and a brand' : !$('iso').value ? 'Pick a material' : !$('brand').value ? 'Pick a brand' : '';
-function fillTool() { if (isGen()) return fillGeneric(); const cur = $('tool').value || KEEP, b = $('brand').value, words = [];
+function fillTool() { if (isGen()) return fillGeneric(); let cur = $('tool').value || KEEP; const b = $('brand').value, words = [];
+  if (mode === 'bore' && !TUSER && cur && inV('d') > 0) { const ct = SUM.find(x => x.key === cur), m = `${ct?.series ?? ''}`.match(/(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)\s*$/), mm = inV('d') * 25.4;
+    if (m && !(mm >= +m[1] - 1e-6 && mm <= +m[2] + 1e-6)) cur = ''; }
   const NEED = needMsg(); if (NEED) { fillBrandDia(b ? inMode().filter(t => t.brand === b && kindHit(t, $('kind').value)) : []); GROUPS = {}; $('tool').length = 0; $('tool').add(new Option(NEED, '')); $('tn').textContent = ''; updateFindLink(); return fillGrade(); }
   const kd = $('kind').value, wantSub = $('genMat') && (mode === 'mill' || mode === 'drill') && !$('genBox').hidden ? ($('genMat').value === 'unsure' || !$('genMat').value ? 'hss' : $('genMat').value) : '';
   let hits = inMode().filter(t => (!b || t.brand === b) && kindHit(t, kd) && words.every(w => `${t.brand} ${t.series} ${t.type ?? ''}`.toLowerCase().includes(w)));
@@ -215,7 +222,9 @@ function fillTool() { if (isGen()) return fillGeneric(); const cur = $('tool').v
   const GEN = /\b[CWDVTS]NMG/i, r2b = t => r2(t) + (mode === 'turn' && $('top').value === 'Turn' && !GEN.test(`${t.series} ${t.type ?? ''}`) ? .3 : 0);
   const r2c = t => r2b(t) + (mode === 'turn' && $('top').value === 'Groove' && /face/i.test(`${t.series} ${t.type ?? ''}`) ? 1.5 : 0) /* face grooving never the OD default over an OD tool with data */ + (/Groove|Turn/.test($('top').value) && isMFDrill(t) ? .9 : 0);
   const blind = mode === 'tap' && $('hole').value === 'blind', bl = t => !blind ? 0 : { flute: 0, form: 0, '': 1 }[tapTypeOf(t)] ?? 3;
-  const r3 = t => r2c(t) + bl(t) + (mode === 'drill' ? drillRank(t, $('cool').value) : 0) + (matSel()?.id === 'ss303' && !t.only303 ? .1 : 0) + (dD ? 20 * drillTier(t, dD, iso) : 0); hits.sort((x, y) => r3(x) - r3(y));
+  // Bore heads: prefer the head whose printed boring range (series "… 18-28" mm) holds the bore diameter (ME shop test, Dec 8: 1.5" bore stayed on BHR 18-28).
+  const borePen = t => { if (mode !== 'bore' || !(inV('d') > 0)) return 0; const m = `${t.series ?? ''}`.match(/(\d+(?:\.\d+)?)\s*[-–]\s*(\d+(?:\.\d+)?)\s*$/); if (!m) return 0; const mm = inV('d') * 25.4; return mm >= +m[1] - 1e-6 && mm <= +m[2] + 1e-6 ? 0 : 1; };
+  const r3 = t => r2c(t) + bl(t) + borePen(t) + (mode === 'drill' ? drillRank(t, $('cool').value) : 0) + (matSel()?.id === 'ss303' && !t.only303 ? .1 : 0) + (dD ? 20 * drillTier(t, dD, iso) : 0); hits.sort((x, y) => r3(x) - r3(y));
   const noAt = t => !!dD && !out(t) && !dataAt(t, dD, iso), bad = t => dD && out(t) || !!iso && rank(t) >= 2 || noAt(t); // never auto-picked: a default must have manufacturer data at the entered Ø // never auto-picked
   // Grade/coating split: tools that differ only by grade collapse into one geometry entry; the grade picks the member.
   fillBrandDia(inMode().filter(t => (!b || t.brand === b) && kindHit(t, kd)));
@@ -502,6 +511,11 @@ function run() { tapBox(); updateFindLink(); favMark();
   if (!curTool() && !isGen() && !(mode === 'mill' || mode === 'drill')) { const opt = $('tool').options[0]?.text ?? '', m = needMsg() ? needMsg() + ' to see speeds and feeds.' : (opt.includes('manufacturer data at Ø') ? 'Nothing printed at this diameter. Pick another size, or choose Generic / Unknown.' : /only, no (speed|feed) printed/.test(opt) ? opt.replace(/^Pick a tool — /, '') : `Pick a series, or choose Generic / Unknown.`);
     $('src').innerHTML = ''; $('cards').innerHTML = `<div class="out"><span class="warn">${m}</span></div>`; $('bar').innerHTML = `<small>${m}</small>`; return; } if (PART()) $('fD').value = '0'; if (mode === 'mill') readEng();
   if (ixTool()) return runIx();
+  // Iscar BHR: "In case of a single or a stepped boring cutter configuration, only half the feed should be applied." Applied when Cutting edges = 1 (ME shop test, Dec 8).
+  { const bc = curTool()?.conditions?.[$('cond').value];
+    if (mode === 'bore' && /BHR/.test(curTool()?.series ?? '') && bc && (+$('z').value || 1) === 1 && FD && !FD.bhrHalf) {
+      FD = { ...FD, bhrHalf: true, def: FD.def / 2, min: FD.min != null ? FD.min / 2 : FD.min, max: FD.max != null ? FD.max / 2 : FD.max, basis: `DERIVED: printed feed × 1/2 for a single cutter (Iscar: "only half the feed should be applied")` };
+      if (!mine('fpt')) { setIn('fpt', FD.def); defs.fpt = FD.def; } } }
   const v = inV, tag = k => mine(k) && $(k).value ? ' <span class="tag warn">YOUR VALUE, NOT MANUFACTURER</span>' : '';
   const c = curTool()?.conditions[$('cond').value];
   let w = '';
@@ -559,7 +573,7 @@ function run() { tapBox(); updateFindLink(); favMark();
     if (mode === 'mill') { const aeIn = frac.ae * v('d'), skipThin = !!(c && radialCovers(c, aeIn, v('d')) && passOf(c) === 'Finish');
       o = compute({ sfm: v('sfm'), d: v('d'), fpt: v('fpt'), z: v('z'), ae: aeIn, ap: frac.ap * v('d'), stickout: v('so'), maxRpm: v('maxRpm'), maxHp: v('maxHp'), iso: c?.iso || matSel()?.iso, thin: !skipThin, rpmD: BALL() ? ballEffDia(v('d'), frac.ap * v('d')) : 0 });
       o.skipThin = skipThin;
-      extra = card('Est. power', (o.hp < 1 ? o.hp.toFixed(2) : o.hp.toFixed(1)) + ' HP', `DERIVED · DOC ${ENG.ap === 'mfg' ? 'manufacturer' : ENG.ap === 'yours' ? 'YOUR VALUE' : 'default'}, WOC ${ENG.ae === 'mfg' ? 'manufacturer' : ENG.ae === 'yours' ? 'YOUR VALUE' : ($('cut').value === 'Slot' && frac.ae > 0.99 ? 'full slot' : 'default 25%')} · MRR ${o.mrr.toFixed(3)} in³/min at WOC ${(frac.ae * v('d')).toFixed(3)} × DOC ${(frac.ap * v('d')).toFixed(3)} in`) + (LV?.torqueNm && torqueNeedNm(o.hp, o.rpm) > LV.torqueNm ? (() => { const n = torqueNeedNm(o.hp, o.rpm), ft = LV.torqueU === 'ftlb'; return `<div class="card wide"><div class="b"><span class="warn">Live-tool torque: needs ~${ft ? (n / 1.35582).toFixed(1) + ' ft·lb' : n.toFixed(1) + ' N·m'} at ${Math.round(o.rpm)} RPM, your live tool max ${ft ? (LV.torqueNm / 1.35582).toFixed(1) + ' ft·lb' : LV.torqueNm + ' N·m'} (YOUR VALUE)</span> · reduce DOC/WOC · DERIVED from the power estimate (9549 × kW ÷ RPM)</div></div>`; })() : '') + (o.hpCapped ? `<div class="card wide"><div class="b"><span class="warn">feed cut to fit ${LV?.hp ? 'live-tool HP (YOUR VALUE)' : 'machine HP'}</span></div></div>` : ''); }
+      extra = card('Est. power', metric ? (o.hp * 0.7457).toFixed(2) + ' kW' : (o.hp < 1 ? o.hp.toFixed(2) : o.hp.toFixed(1)) + ' HP', `DERIVED · DOC ${ENG.ap === 'mfg' ? 'manufacturer' : ENG.ap === 'yours' ? 'YOUR VALUE' : 'default'}, WOC ${ENG.ae === 'mfg' ? 'manufacturer' : ENG.ae === 'yours' ? 'YOUR VALUE' : ($('cut').value === 'Slot' && frac.ae > 0.99 ? 'full slot' : 'default 25%')} · MRR ${metric ? (o.mrr * 16.387).toFixed(1) + ' cm³/min' : o.mrr.toFixed(3) + ' in³/min'} at WOC ${uLen(frac.ae * v('d'), 3)} × DOC ${uLen(frac.ap * v('d'), 3)}`) + (LV?.torqueNm && torqueNeedNm(o.hp, o.rpm) > LV.torqueNm ? (() => { const n = torqueNeedNm(o.hp, o.rpm), ft = LV.torqueU === 'ftlb'; return `<div class="card wide"><div class="b"><span class="warn">Live-tool torque: needs ~${ft ? (n / 1.35582).toFixed(1) + ' ft·lb' : n.toFixed(1) + ' N·m'} at ${Math.round(o.rpm)} RPM, your live tool max ${ft ? (LV.torqueNm / 1.35582).toFixed(1) + ' ft·lb' : LV.torqueNm + ' N·m'} (YOUR VALUE)</span> · reduce DOC/WOC · DERIVED from the power estimate (9549 × kW ÷ RPM)</div></div>`; })() : '') + (o.hpCapped ? `<div class="card wide"><div class="b"><span class="warn">feed cut to fit ${LV?.hp ? 'live-tool HP (YOUR VALUE)' : 'machine HP'}</span></div></div>` : ''); }
     if (BALL() && v('d') > 0) { const d = v('d'), apIn = frac.ap * d, aeIn = frac.ae * d, de = ballEffDia(d, apIn), sc = scallopHeight(d, aeIn);
       extra += card('Effective Ø (Deff)', uLen(de, 3), `DERIVED (geometry) · ${apIn >= d / 2 - 1e-9 ? `DOC ${uLen(apIn, 3)} ≥ D/2, so Deff = D` : `DOC ${uLen(apIn, 3)} < D/2: Deff = 2·√(DOC·(D − DOC))`} · RPM holds the SFM at Deff${de < d - 1e-9 ? ` (${(d / de).toFixed(2)}× the RPM at D)` : ''}`)
         + card('Scallop height', aeIn > 0 && aeIn < d ? uLen(sc, 4) : '—', aeIn > 0 && aeIn < d ? `DERIVED (geometry) · cusp between passes at stepover ${uLen(aeIn, 3)} on a ball R ${uLen(d / 2, 3)}` : 'stepover must be under D'); }
@@ -605,9 +619,9 @@ function run() { tapBox(); updateFindLink(); favMark();
   { const sh = new Set(); chips = chips.filter(([l, k]) => { const q = chipShort(l, k); return !sh.has(q) && sh.add(q); }); } // 3 visible chips must differ
   const usesEst = !!(SP?.est || FD?.est), haveNums = v('sfm') > 0 && (mode === 'tap' || TH() || v('fpt') > 0), miss = !haveNums;
   const coolN = mode === 'drill' && c && !c.status?.startsWith('shop') && !(t?.conditions ?? []).some(x => x.coolant) ? `<div class="out">Coolant: this catalog gives one speed and feed for all coolants, so changing Coolant does not change these numbers.</div>` : '';
-  const faceN = mode === 'turn' && $('top').value === 'Face' && c ? `<div class="out">Face: catalogs print turning data for this insert; using its Turn row.</div>` : '';
-  $('cards').innerHTML = w + (PASSNOTE ? `<div class="out"><span class="warn">${PASSNOTE}</span></div>` : '') + faceN + coolN + (miss ? `<div class="out"><span class="warn">${TH() && (c || isGen()) && !threadPitchIn(+$('tpi').value, $('pitchU').value) ? 'Enter TPI (or pitch) to get feed and RPM.' : OUTROW ? 'This size is outside the printed row.' : half || 'Enter a diameter to estimate RPM and feed.'}</span>${chips.length ? '<br>Nearest options from this tool with data:<div class="chips">' + chipHtml(chips.slice(0, 3)) + (chips.length > 3 ? `</div><details class="morechips"><summary>more (${chips.length - 3})</summary><div class="chips">${chipHtml(chips.slice(3))}</div></details><div>` : '') + '</div>' : ''}</div>` : '') + `<div class="cards">${cards}</div>` + (gq?.text ? `<div class="out" id="srcOnce"><span class="r3w">${esc(gq.text)}</span>${gq.url ? ` · <a style="color:#e2c4ff" href="${esc(gq.url)}" target="_blank" rel="noopener">source</a>` : ''}</div>` : usesR3 && (SP?.est?.text || FD?.est?.text) ? `<div class="out" id="srcOnce">${r3Html(SP?.est || FD.est)}</div>` : '') + CALCN; CALCN = '';
-  if (mode === 'turn' && $('top').value === 'Face' && !c) { // no facing record: point to Turn, invent nothing
+  const faceN = mode === 'turn' && $('top').value === 'Face' && (c || gq) ? `<div class="out">Face: catalogs don't print facing separately. Using the Turn numbers for ${c ? 'this insert' : 'the generic turning card'}.</div>` : '';
+  $('cards').innerHTML = w + (PASSNOTE ? `<div class="out"><span class="${$('pass').value === 'Rough' ? 'amb' : 'warn'}" style="font-size:16px">${PASSNOTE}${$('pass').value === 'Rough' ? ' The feed shown may be a finishing feed; check it suits a rough cut.' : ''}</span></div>` : '') + faceN + coolN + (miss ? `<div class="out"><span class="warn">${TH() && (c || isGen()) && !threadPitchIn(+$('tpi').value, $('pitchU').value) ? 'Enter TPI (or pitch) to get feed and RPM.' : OUTROW ? 'This size is outside the printed row.' : half || 'Enter a diameter to estimate RPM and feed.'}</span>${chips.length ? '<br>Nearest options from this tool with data:<div class="chips">' + chipHtml(chips.slice(0, 3)) + (chips.length > 3 ? `</div><details class="morechips"><summary>more (${chips.length - 3})</summary><div class="chips">${chipHtml(chips.slice(3))}</div></details><div>` : '') + '</div>' : ''}</div>` : '') + `<div class="cards">${cards}</div>` + (gq?.text ? `<div class="out" id="srcOnce"><span class="r3w">${esc(gq.text)}</span>${gq.url ? ` · <a style="color:#e2c4ff" href="${esc(gq.url)}" target="_blank" rel="noopener">source</a>` : ''}</div>` : usesR3 && (SP?.est?.text || FD?.est?.text) ? `<div class="out" id="srcOnce">${r3Html(SP?.est || FD.est)}</div>` : '') + CALCN; CALCN = '';
+  if (mode === 'turn' && $('top').value === 'Face' && !c && !gq) { // no facing record: point to Turn, invent nothing
     $('cards').innerHTML = `<div class="out"><span class="warn">Catalogs don't print facing separately. Use the Turn numbers for the same insert.</span><br><button id="faceTurn" class="chip">Switch Operation to Turn</button></div>`;
     $('faceTurn').onclick = () => { $('top').value = 'Turn'; fillBrand(); }; }
   $('out').hidden = true;
@@ -631,7 +645,10 @@ const FIELDS = ['iso', 'mat', 'brand', 'kind', 'top', 'tapT', 'hole', 'pass', 'c
 const snap = () => { const t = curTool(), c = t?.conditions[$('cond').value];
   const est = !!(SP?.est || FD?.est), r3 = SP?.est?.rung === 3 || FD?.est?.rung === 3;
   const who = isGen() ? 'Generic / Unknown' : (t ? t.brand + ' ' + t.series : '?');
-  return { mode, name: `${mode} · ${who} · ${isGen() ? (SP?.est?.text || '').slice(0, 80) : (c?.label ?? '')}${$('cb').value ? ' · ' + $('cb').value : ''}${r3 ? ' · ESTIMATE' : est ? ' · ESTIMATE' : ''}`, ...(est ? { est: true } : {}), v: Object.fromEntries(FIELDS.map(k => [k, $(k)?.value ?? ''])) }; };
+  // Favorite name: thread or diameter and material, so the list is readable (ME shop test, Dec 8).
+  const sizeTxt2 = mode === 'tap' ? ($('thr').selectedOptions[0]?.text ?? '').trim() : inV('d') > 0 ? `Ø${+$('d').value}` : '';
+  const matTxt2 = ($('matPick').selectedOptions[0]?.text ?? '').trim();
+  return { mode, name: `${mode}${sizeTxt2 ? ' ' + sizeTxt2 : ''}${matTxt2 ? ' · ' + matTxt2 : ''} · ${who} · ${isGen() ? (SP?.est?.text || '').slice(0, 80) : (c?.label ?? '')}${$('cb').value ? ' · ' + $('cb').value : ''}${r3 ? ' · ESTIMATE' : est ? ' · ESTIMATE' : ''}`, ...(est ? { est: true } : {}), v: Object.fromEntries(FIELDS.map(k => [k, $(k)?.value ?? ''])) }; };
 function recent() { if (!curTool() && !isGen()) return; const s = snap(), r = LS.get('recent', []).filter(x => x.name !== s.name); r.unshift(s); LS.set('recent', r.slice(0, 8)); recallList(); }
 function recallList() { const sel = $('recall'); if (!sel) return; sel.length = 1;
   for (const k of ['fav', 'recent']) { const l = LS.get(k, []); if (l.some(x => !MODES.includes(x.mode))) LS.set(k, migrate(l, SUM)); }
@@ -656,7 +673,7 @@ $('matPick').onchange = () => { TUSER = false; const [i, rest] = $('matPick').va
   const hit = grade && GRADE_ALIASES.find(g => g.grade === grade && g.id === m), nm = matSel()?.name ?? '';
   $('matNote').textContent = !hit ? '' : hit.how === 'standard' ? `${hit.grade} · standard class, same group as ${nm}. Not its own number in this app.` : hit.how === 'near' ? `${hit.grade} · nearest printed class: cold-work tool steel (D2). Not its own number in this app.` : hit.how === 'alias' ? '' : `${hit.grade} · in maker tables for this group. Same manufacturer rows as ${nm}, not a separate ${hit.grade} number.`;
   if (grade) syncPick(); fillBrand(); }; $('onlyData').onchange = fillBrand; $('brand').onchange = () => { GENBACK = isGen(); return fillKind(); }; $('cq').oninput = fillCond; $('tool').onchange = () => { TUSER = true; GUSER = false; $('cq').value = ''; fillGrade(''); }; $('grade').onchange = () => { GUSER = true; fillGrade(); updateFindLink(); }; $('mach').onchange = applyMachine;
-$('cond').onchange = () => { fill(); recent(); }; $('cool').onchange = () => { if (mode === 'drill') { const k = $('tool').value; if (!TUSER) $('tool').value = ''; fillTool(); if ($('tool').value === k) fill(); } else fill(); }; $('thr').onchange = fillBrand; $('d').onchange = () => { TUSER = false; TUSER_D = inV('d') > 0; if (mode === 'mill') showEng(); if (mode === 'drill' || mode === 'mill') { const k = $('tool').value; fillTool(); if ($('tool').value === k) return fill(); return; } fill(); };
+$('cond').onchange = () => { fill(); recent(); }; $('cool').onchange = () => { if (mode === 'drill') { const k = $('tool').value; if (!TUSER) $('tool').value = ''; fillTool(); if ($('tool').value === k) fill(); } else fill(); }; $('thr').onchange = fillBrand; $('d').onchange = () => { TUSER = false; TUSER_D = inV('d') > 0; if (mode === 'mill') showEng(); if (mode === 'drill' || mode === 'mill' || mode === 'bore') { const k = $('tool').value; fillTool(); if ($('tool').value === k) return fill(); return; } fill(); };
 ['ae', 'aeU'].forEach(i => $(i).addEventListener('input', () => { if (i === 'ae') ENG.ae = 'yours'; readEng(); }));
 ['ap', 'apU'].forEach(i => $(i).addEventListener('input', () => { if (i === 'ap') ENG.ap = 'yours'; readEng(); }));
 $('apT').addEventListener('input', () => { ENG.ap = 'yours'; engTags(); });
@@ -667,6 +684,7 @@ $('ae').onchange = () => { readEng(); const t = curTool();
 $('genMat').onchange = () => { if ($('genMat').value === 'unsure') $('genCoat').value = 'uncoated'; if (isGen() || !$('tool').value) fillGeneric(); else fillTool(); };
 $('pn').onchange = async () => { const hit = matchPart($('pn').value, SUM);
   GENBACK = !hit;
+  if (hit?.multi) { $('pnNote').textContent = `${hit.n} tools match, from more than one brand: ${hit.multi.join('; ')}${hit.n > hit.multi.length ? '; …' : ''}. Pick the brand and series below.`; return; }
   if (!hit) { $('pnNote').textContent = 'Not found - using generic numbers'; $('brand').value = GENERIC; $('tool').value = ''; return fillKind(); }
   if (hit.mode && hit.mode !== mode) await setMode(hit.mode);
   if (!$('iso').value) { PNWAIT = true; $('pnNote').textContent = `Found: ${hit.brand} ${hit.series || ''}. Now pick the material.`; return; } // look it up once a material is picked
@@ -687,7 +705,7 @@ document.querySelectorAll('[data-path]').forEach(b => b.onclick = () => { const 
 if (LS.get('metric', false)) $('unit').onclick(); $('cool').value = LS.get('lastCoolant', 'flood'); machines(); { const m = LS.get('machines', [])[$('mach').value]; if (m) { const L = machLimits(m, mode, LIVE); MACHRPM = +L.rpm || 0; $('maxHp').value = L.hp || ''; } }
 $('myRpm').value = LS.get('myRpm', '') || ''; setRpmLimit();
 // Diameter updates live while typing, like Flutes and Max RPM (ME, Dec 1). Leaving the box still re-ranks the tool list (onchange).
-$('d').oninput = () => { if (!(inV('d') > 0)) return; TUSER_D = true; if (mode === 'mill') showEng(); if (isGen()) return fillGeneric(); run(); };
+$('d').oninput = () => { if (!(inV('d') > 0)) { if ($('d').value.trim() !== '') { $('src').innerHTML = ''; $('cards').innerHTML = '<div class="out"><span class="warn" style="font-size:28px">Enter a diameter above 0</span></div>'; $('bar').innerHTML = '<small>Enter a diameter</small>'; } return; } TUSER_D = true; if (mode === 'mill') showEng(); if (isGen()) return fillGeneric(); run(); };
 $('myRpm').oninput = () => { LS.set('myRpm', MYRPM() || ''); setRpmLimit(); run(); };
 recallList();
 // Material is never remembered or defaulted: a fresh pick every open (Nathaniel, Nov 19 2026). A defaulted mild-steel number on a stainless part burns tools.
@@ -696,12 +714,19 @@ if (q.get('mat')) $('mat').value = resolveMatId(q.get('mat')); fillMat();
 if (q.get('d')) $('d').value = q.get('d');
 for (const k of ['len', 'sup', 'apT', 'maxRpm']) if (q.get(k)) $(k).value = q.get(k);
 await setMode(mode);
+// Job survives reload except the material (ME shop test, Dec 8 #9; material stays "never remembered", Nathaniel Nov 19 2026).
+{ const JOB = ['d', 'z', 'thr', 'top', 'cut', 'pass', 'tapT', 'hole'];
+  const saved = LS.get('job', null);
+  if (saved && !q.get('tool')) { if (MODES.includes(saved.mode)) { mode = saved.mode; setMode(mode); } for (const k of JOB) if (saved[k] != null && saved[k] !== '' && $(k) && !q.get(k)) $(k).value = saved[k]; }
+  const saveJob = () => LS.set('job', { mode, ...Object.fromEntries(JOB.map(k => [k, $(k)?.value ?? ''])) });
+  document.addEventListener('input', saveJob, true); document.addEventListener('change', saveJob, true); document.querySelectorAll('[data-mode]').forEach(b2 => b2.addEventListener('click', saveJob)); }
 if (q.get('tool')) { const t = SUM.find(x => x.key === q.get('tool')); if (t) { LS.set('path', 'label'); $('onlyData').checked = false; if (t.sub && t.sub !== 'unspecified') $('genMat').value = t.sub; if (t.mode !== mode) await setMode(t.mode); await fillBrand(); $('brand').value = t.brand; KEEP = t.key; TUSER = true; await fillTool(); KEEP = ''; const g = Object.keys(GROUPS).find(k => GROUPS[k].includes(t.key)) ?? t.key; $('tool').value = g; await fillGrade(''); if ([...$('grade').options].some(o => o.value.startsWith(t.key + '|') && !o.disabled) && !$('grade').value.startsWith(t.key + '|')) { $('grade').value = [...$('grade').options].find(o => o.value.startsWith(t.key + '|') && !o.disabled).value; await fillCond(); } } }
 if (q.get('cond')) { $('cond').value = q.get('cond'); fill(); }
 { const i = threads.threads.findIndex(t => t.name === '1/4-20'); if (i >= 0) $('thr').value = i; } // Review3 #11 default thread
 if (q.get('thr')) { $('thr').value = q.get('thr'); fill(); }
 if (q.get('d')) { $('d').value = q.get('d'); fill(); }
 if (q.get('open')) document.querySelector('#src details')?.setAttribute('open', '');
+{ const saved = LS.get('job', null); if (saved && !q.get('tool')) { for (const k of ['d', 'z', 'thr', 'top', 'cut', 'pass', 'tapT', 'hole']) if (saved[k] != null && saved[k] !== '' && $(k) && !q.get(k)) $(k).value = saved[k]; fill(); } }
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 
 // MSC search for the exact tool picked. An ordering code (insert) is the whole search; otherwise brand, series, grade, size, flutes, type. Rebuilt on every run().
