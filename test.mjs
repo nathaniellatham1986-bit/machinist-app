@@ -1318,3 +1318,24 @@ console.log('estimate tests ok');
   const e = ballQuote({ baseline: base, mode: 'mill', kind: 'End mill', sub: 'carbide', coat: 'uncoated', d: 0.5, z: 4, iso: 'N', mat: g('al6061') });
   assert.ok(!e.ballNote); assert.doesNotMatch(e.series, /S138|S238|ball/i);
   console.log('generic drill/tap/turn hotfix tests pass'); }
+{ // Item 2 (ME shop test, Dec 8): Part/Groove generic never reuses the turning chip load; printed parting/grooving rows, low end of printed feed range.
+  const { genericQuote } = await import('./fallback.js');
+  const base = JSON.parse(fs.readFileSync('data/_baseline.json', 'utf8')), mats = JSON.parse(fs.readFileSync('data/materials.json', 'utf8')).materials, g = id => mats.find(m => m.id === id);
+  const Q = (mid, op) => genericQuote({ baseline: base, mode: 'turn', kind: 'Insert', sub: 'carbide', coat: 'uncoated', d: 4, iso: g(mid).iso, mat: g(mid), op });
+  const turn304 = Q('ss304', null), part304 = Q('ss304', 'Part');
+  assert.equal(Math.round(turn304.sfm), 262); assert.ok(Math.abs(turn304.fpt - 0.0138) < 1e-4, 'Turn 304 unchanged');
+  assert.match(part304.series, /duoforcecut – Parting-off/); assert.ok(Math.abs(part304.fpt - 0.0004) < 5e-5, 'Part 304 = low end of Tungaloy printed 0.01-0.05 mm');
+  assert.match(part304.text, /low end of printed range .*parting\/grooving feed depends on blade width/);
+  const gr304 = Q('ss304', 'Groove'); assert.match(gr304.series, /grooving/i); assert.ok(gr304.fpt < 0.005);
+  for (const m of mats) for (const op of ['Part', 'Groove']) { const q = Q(m.id, op); if (!q || q.noBaseline) continue; assert.ok(!/turning/i.test(q.series) || /parting|grooving/i.test(q.series), `${op} ${m.id} uses ${q.series}`); }
+  const pl = Q('plastic', 'Part'); assert.ok(pl.noBaseline && /Check the blade width/.test(pl.partWarn));
+  console.log('parting/grooving tests pass'); }
+{ // Item 3: generic Thread must keep a speed (Turn row) so the TPI/pitch field can set the feed.
+  const { ballQuote } = await import('./fallback.js');
+  const base = JSON.parse(fs.readFileSync('data/_baseline.json', 'utf8')), mats = JSON.parse(fs.readFileSync('data/materials.json', 'utf8')).materials;
+  const q = ballQuote({ baseline: base, mode: 'turn', kind: 'Insert', sub: 'hss', coat: 'uncoated', d: 4, iso: 'M', mat: mats.find(m => m.id === 'ss304'), op: null });
+  assert.ok(q && q.sfm > 0);
+  const src = fs.readFileSync('app.js', 'utf8');
+  assert.match(src, /op: mode === 'turn' && \/\^\(Part\|Groove\)\$\/\.test\(\$\('top'\)\.value\)/);
+  assert.ok(src.includes("if (TH() && q.text) q.text = q.text.replace(/; chip load: .*?(?=\\. Source)/"), 'generic thread source drops the turning chip load');
+  console.log('generic thread tests pass'); }
