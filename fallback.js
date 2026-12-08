@@ -1,6 +1,6 @@
 // Feed fallback ladder and the step-5 baseline. Pure. Baseline cells are published catalog numbers
 // (lowest low end in the cell, feed from that same row). Nothing here is averaged or invented.
-import { pick, lowEnd, hrcToHb, matchMat, matBad, matPref, carbonBand, rowBits, hardnessBand, turnOpOf, cutOf, passOf, kindOf, brandName, compute, drill, turn } from './calc.js';
+import { pick, lowEnd, hrcToHb, matchMat, matBad, matPref, carbonBand, rowBits, hardnessBand, turnOpOf, cutOf, passOf, kindOf, isBallNose, brandName, compute, drill, turn } from './calc.js';
 
 export const SLOT_FACTOR = 0.75; // shop rule from the engineer, not a manufacturer number
 export const DIA_BANDS = [0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 1, 1.5, 2, 3];
@@ -230,7 +230,7 @@ export function resolveFeed({ tool, mat, iso, mode, cut = '', d, pool = [], base
 // No mat = ISO-group cell (median of every row in the group). mat = cell for one app material, built only from rows that
 // match it (tier: see matTier). Numbers are the row's printed low end.
 const CELLS = new Map();
-const SPECIALTY = /micro|miniature|long.?reach|reduced.?neck|extra.?long|barrel|ball.?nose|deep.?hole|high.?feed|hi.?feed/i;
+const SPECIALTY = /micro|miniature|long.?reach|reduced.?neck|extra.?long|barrel|deep.?hole|high.?feed|hi.?feed/i; // ball-nose tools are kept, as Ball nose cells only (see noteBaseline)
 // Combination and form tools (drill/end mills, chamfer, countersink, dovetail, keyseat, engraving) and chamfer/countersink rows stay out of no-brand numbers.
 const COMBO = /drill\s*\/\s*end\s*mill|drill[- ]?mill|chamfer|countersink|dovetail|keyseat|engrav|slitting.?saw|slitting cutter/i;
 const COMBO_ROW = /chamfer|countersink/i;
@@ -330,8 +330,14 @@ function consider(cell, rowId) {
 }
 export function noteBaseline(t) {
   if (!t?.conditions) return;
-  if (SPECIALTY.test(`${t.series ?? ''} ${t.type ?? ''}`) || COMBO.test(`${t.series ?? ''} ${t.type ?? ''}`)) return;
-  const sub = substrateOf(t), kind = kindOf(t), tap = t.mode === 'tap';
+  const nm = `${t.series ?? ''} ${t.type ?? ''}`, ball = t.mode === 'mill' && isBallNose(t);
+  const held = SPECIALTY.test(nm) || COMBO.test(nm);
+  if (held && !ball) return;
+  const sub = substrateOf(t), tap = t.mode === 'tap';
+  // End mill cells exactly as before (tools the old SPECIALTY list held out, ball.?nose among them, stay out). Ball-end tools add Ball nose cells.
+  const kinds = held || /ball.?nose/i.test(nm) ? [] : [kindOf(t)];
+  if (ball && !held) kinds.push('Ball nose');
+  if (!kinds.length) return;
   for (const c of t.conditions) {
     if (!c?.sfm || (!c.feed && !tap) || c.status === 'shop-proven' || c.status === 'derived' || c.paired || c.iso === '*' || !c.source || !['catalog', 'label'].includes(c.source.kind)) continue;
     if (!pageNum(c.source.page) || lightRow(c) || COMBO_ROW.test(`${c.label ?? ''} ${c.operation ?? ''}`)) continue; // every baseline number cites a page; light-cut rows stay out
@@ -353,15 +359,15 @@ export function noteBaseline(t) {
     const dormerWmg = !!c.wmgKnownPath;
     const mats = dormerWmg ? [] : MATS.map(m => [m.id, m.iso === c.iso ? matTier(m, c) : m.iso === 'O' && matchMat(m, c) === 'named' ? matTier(m, c) : null]).filter(([, k]) => k != null);
     const rowId = `${cite.brand}|${cite.series}|${c.label || ''}|${c.iso}|${sfm}`;
-    const put = cell => { if (!pointRow) consider(cell, rowId); for (const [mat, tier] of mats) consider({ ...cell, mat, tier }, rowId); };
-    if (tap) { put({ mode: t.mode, kind, sub, coat, iso: c.iso, dia: 0.5, sfm, feed: null, feedKind: 'pitch', at: 0.5, ...extra, ...cite }); continue; }
+    const putK = cell => { for (const kind of kinds) { if (!pointRow) consider({ ...cell, kind }, rowId); for (const [mat, tier] of mats) consider({ ...cell, kind, mat, tier }, rowId); } };
+    if (tap) { putK({ mode: t.mode, sub, coat, iso: c.iso, dia: 0.5, sfm, feed: null, feedKind: 'pitch', at: 0.5, ...extra, ...cite }); continue; }
     // Drills keep every printed diameter column of the row, so the quote can use the column for the drill asked for.
     const cols = t.mode === 'drill' && feed.points?.length > 1 ? feed.points.map(([x, v]) => [+x.toFixed(4), +v.toFixed(5)]).sort((p, q) => p[0] - q[0]) : null;
     const add = (dia, fpt, band = bandOf(dia), one = false) => {
       if (!(dia >= 1 / 16) || !(fpt > 0)) return; // under 1/16 in stays out of general cells
       if (Math.max(dia, band) / Math.min(dia, band) > 2) return; // same kind and substrate already; diameter within about 2x
       const ap = apIn(dia); if (ap != null && ap <= 0.1 * dia + 1e-9) return; // printed depth of cut 0.1xD or less: a light-cut row
-      put({ mode: t.mode, kind, sub, coat, iso: c.iso, dia: band, sfm, feed: fpt, feedKind: feed.kind, at: dia, ...(ap != null ? { ap: +ap.toFixed(4) } : {}), ...(cols ? { cols } : {}), ...(one ? { one: 1 } : {}), ...extra, ...cite });
+      putK({ mode: t.mode, sub, coat, iso: c.iso, dia: band, sfm, feed: fpt, feedKind: feed.kind, at: dia, ...(ap != null ? { ap: +ap.toFixed(4) } : {}), ...(cols ? { cols } : {}), ...(one ? { one: 1 } : {}), ...extra, ...cite });
     };
     if (feed.range != null) {
       const span = diaSpan(c.label), dias = (t.diameters_in?.length ? t.diameters_in : t.diameters_mm?.map(x => x / 25.4)) || [];
@@ -572,4 +578,11 @@ export function genericQuote({ baseline, mode, kind, sub = 'hss', coat = 'uncoat
     step: 5, estimate: true, sfm, fpt, feedKind, rpm, ipm, thin, text, warn, caution, note, hardNote, capped: !!capNote, sfmAdj, smallNote, shopHalf, group: hit.group, coatUsed: useCoat, coatNote, unsure,
     url: c.url, page: c.page, brand: c.brand, series: c.series, catalog: c.catalog, derived: [],
   };
+}
+// Ball nose with no printed ball-nose cell for this pick: the square end-mill generic quote stands in, with its own substrate/coating rules, labeled DERIVED.
+export function ballQuote(args) {
+  const q = genericQuote({ ...args, kind: 'Ball nose' });
+  if (q || args.mode !== 'mill') return q;
+  const e = genericQuote({ ...args, kind: 'End mill' });
+  return e ? { ...e, ballNote: 'DERIVED: no ball-nose row printed for this pick; square end-mill row used' } : e;
 }

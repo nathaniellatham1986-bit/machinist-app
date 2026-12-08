@@ -1289,3 +1289,19 @@ console.log('estimate tests ok');
   const brass = genericQuote({ baseline: base, mode: 'mill', kind: 'End mill', sub: 'cobalt', coat: 'uncoated', d: 1, z: 4, iso: g('brass-c360').iso, mat: g('brass-c360') });
   assert.equal(brass.sfm, 80); assert.equal(brass.fpt, 0.0056); assert.match(brass.series, /HSS-CO End Mills 2 Flute Standard/); assert.match(brass.text, /Mild Steels Brass Bronze/);
   console.log('Harvey slitting-saw exclusion and nearest-size note tests pass', genericQuote({ baseline: base, mode: 'mill', kind: 'End mill', sub: 'carbide', coat: 'uncoated', d: 2, z: 4, iso: g('plastic').iso, mat: g('plastic') }).series); }
+{ // Ball nose (Nathaniel, Dec 8: "Make the app better. Do what needs to be done."). Deff = 2·√(ap·(D−ap)) for ap < D/2, D at ap ≥ D/2. RPM holds SFM at Deff.
+  const { ballEffDia, scallopHeight, compute, isBallNose } = await import('./calc.js');
+  const { ballQuote } = await import('./fallback.js');
+  assert.ok(Math.abs(ballEffDia(0.5, 0.05) - 0.3) < 1e-9); assert.equal(ballEffDia(0.5, 0.25), 0.5); assert.equal(ballEffDia(0.5, 0.5), 0.5);
+  assert.ok(Math.abs(scallopHeight(0.5, 0.05) - (0.25 - Math.sqrt(0.0625 - 0.000625))) < 1e-12); assert.equal(scallopHeight(0.5, 0.5), 0);
+  const a = compute({ sfm: 76, d: 0.5, fpt: 0.002, z: 4, ae: 0.125, ap: 0.05 }), b = compute({ sfm: 76, d: 0.5, fpt: 0.002, z: 4, ae: 0.125, ap: 0.05, rpmD: 0.3 });
+  assert.ok(Math.abs(b.rpm / a.rpm - 0.5 / 0.3) < 1e-9); assert.equal(compute({ sfm: 76, d: 0.5, fpt: 0.002, z: 4, ae: 0.125, ap: 0.05, rpmD: 0.3, maxRpm: 800 }).rpm, 800);
+  assert.ok(isBallNose({ type: 'End Mills - Ball - Reduced Shank' })); assert.ok(!isBallNose({ type: 'End Mills - Corner Radius' }));
+  const base = JSON.parse(fs.readFileSync('data/_baseline.json', 'utf8')), mats = JSON.parse(fs.readFileSync('data/materials.json', 'utf8')).materials, g = id => mats.find(m => m.id === id);
+  // Printed ball-nose row: YG-1 ONLY ONE GYG67 (4-flute ball nose) p.17, stainless profiling 76–114 SFM, low end 76.
+  const q = ballQuote({ baseline: base, mode: 'mill', kind: 'Ball nose', sub: 'hss', coat: 'uncoated', d: 0.5, z: 4, iso: 'M', mat: g('ss304') });
+  assert.match(q.series, /GYG67 \(4-flute ball nose\)/); assert.equal(q.sfm, 76); assert.ok(!q.ballNote);
+  // No printed ball-nose row for HSS in 6061: square end-mill row (Hertel p.1, 250 SFM), labeled DERIVED.
+  const f = ballQuote({ baseline: base, mode: 'mill', kind: 'Ball nose', sub: 'hss', coat: 'uncoated', d: 0.5, z: 4, iso: 'N', mat: g('al6061') });
+  assert.match(f.ballNote, /DERIVED: no ball-nose row printed/); assert.match(f.series, /Hertel/);
+  console.log('ball nose tests pass', q.sfm, f.sfm); }
