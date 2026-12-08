@@ -1339,3 +1339,8 @@ console.log('estimate tests ok');
   assert.match(src, /op: mode === 'turn' && \/\^\(Part\|Groove\)\$\/\.test\(\$\('top'\)\.value\)/);
   assert.ok(src.includes("if (TH() && q.text) q.text = q.text.replace(/; chip load: .*?(?=\\. Source)/"), 'generic thread source drops the turning chip load');
   console.log('generic thread tests pass'); }
+{ // Item 5 (ME shop test, Dec 8): HSM / Rough rows are flagged amber unless the cut matches (Cut = HEM, or Pass = Rough).
+  const src = fs.readFileSync('app.js', 'utf8');
+  assert.ok(src.includes('const hrTag = (rowTxt.match(/·\\s*(HSM|Rough)\\s*$/i) || [])[1];'), 'generic path flags HSM/Rough rows');
+  assert.ok(src.includes("const hr = (`${c.label ?? ''}`.match(/·\\s*(HSM|Rough)\\s*$/i) || [])[1];"), 'known-tool path flags HSM/Rough rows');
+  console.log('HSM/Rough amber-flag tests pass'); }
