@@ -505,7 +505,8 @@ export function genericCell(base, q, mat) {
   const diaPen = c => q.mode !== 'drill' ? Math.abs(printed(c) - q.d) : c.dia <= q.d * 1.01 + 1e-9 ? q.d - c.dia : 2 + c.dia - q.d; // drills: nearest size at or below
   // Mills: a printed column more than about 2× the tool stays out (same 2× cap used when the cell is built). YG-1 E2F64 p.5 starts at 3/4 in; its .0025 slotting load is not a 1/8 in number (ME, Dec 1).
   const diaOk = c => q.mode !== 'mill' || !(printed(c) > 0) || !(q.d > 0) || Math.max(printed(c), q.d) / Math.min(printed(c), q.d) <= 2 + 1e-9;
-  const score = c => diaPen(c) + coatPen(c.coat, q.coat) + q.subs.indexOf(c.sub || 'unspecified') * 10;
+  const tierW = mat?.sharedRow ? 2 : 0; // grade-named rows (tier 0) beat shared wrought-aluminum rows (tier 2) for 7075/7050 unless the tool material or coating fits far worse
+  const score = c => diaPen(c) + coatPen(c.coat, q.coat) + q.subs.indexOf(c.sub || 'unspecified') * 10 + tierW * (c.tier ?? 0);
   const pick = (b, c) => { const s = score(c); return !b || s < b.s - 1e-9 || (Math.abs(s - b.s) < 1e-9 && c.sfm < b.c.sfm) ? { c, s } : b; };
   const best = list => list.filter(diaOk).reduce(pick, null) || list.reduce(pick, null); // prefer a column within ~2x; keep the only printed row if every column is farther (D2 Hertel is a 1/2 in cell)
   const cells = base?.cells || [];
@@ -616,7 +617,7 @@ export function genericQuote({ baseline, mode, kind, sub = 'hss', coat = 'uncoat
   else text = `Generic ${matWord} baseline`;
   if (coatNote) text += '. ' + coatNote;
   const short = String(mat?.name || '').replace(/\s*\(.*$/, '');
-  text += '. ' + (hit.group ? `Group number (ISO ${iso})${short ? `, not ${short}-specific` : ''}` : c.tier >= NEAR_TIER ? `Nearest printed class (${mat.nearName}), not a ${short} row` : c.tier >= 4 ? `Matched by printed hardness, not a ${short} row` : `${short} row`);
+  text += '. ' + (hit.group ? `Group number (ISO ${iso})${short ? `, not ${short}-specific` : ''}` : c.tier >= NEAR_TIER ? `Nearest printed class (${mat.nearName}), not a ${short} row` : c.tier >= 4 ? `Matched by printed hardness, not a ${short} row` : c.tier === 2 && mat.sharedRow ? `Shared ${mat.sharedRow} row (it names no ${short.replace(/^Aluminum /, '')}), not ${short}-specific` : `${short} row`);
   if (subNote) text += '. ' + subNote;
   const pg = pageNum(c.page);
   const rng = (a, b, d) => `${fmt(a, d)}–${fmt(b, d)}`;
