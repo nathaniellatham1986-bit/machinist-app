@@ -651,3 +651,13 @@ export function ballQuote(args) {
   const e = genericQuote({ ...args, kind: 'End mill' });
   return e ? { ...e, ballNote: 'DERIVED: no ball-nose row printed for this pick; square end-mill row used' } : e;
 }
+
+// HSM / roughing marker printed in a row label (Nathaniel, Dec 10: Helical prints "- Rgh", which the old "· Rough"/"· HSM" end-match missed).
+// Returns 'hsm' (HSM / HEM row: flag unless Cut = HEM), 'rough' (roughing row: flag unless Pass = Rough) or null.
+// Seco's series names "Jabro HSM" / "Jabro HSM/TORNADO" are product names, not a cut condition, so they are ignored.
+export function rowCutTag(label) {
+  const segs = String(label ?? '').replace(/Jabro\s+HSM(\/TORNADO)?/ig, ' ').split(/\s*[·—–]\s*|\s+-\s+/).map(s => s.trim()).filter(Boolean);
+  if (segs.some(s => /^(HSM|HEM)\b/i.test(s))) return 'hsm';
+  if (segs.some(s => /\b(rough(ing)?|rgh|optirough)\b/i.test(s))) return 'rough';
+  return null;
+}

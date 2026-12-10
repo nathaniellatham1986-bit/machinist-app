@@ -1344,9 +1344,31 @@ console.log('estimate tests ok');
   assert.ok(src.includes("if (TH() && q.text) q.text = q.text.replace(/; chip load: .*?(?=\\. Source)/"), 'generic thread source drops the turning chip load');
   console.log('generic thread tests pass'); }
 { // Item 5 (ME shop test, Dec 8): HSM / Rough rows are flagged amber unless the cut matches (Cut = HEM, or Pass = Rough).
+  // Dec 10 (Nathaniel "Do it"): also Helical "- Rgh", Harvey "- Roughing", Niagara "ROUGHING", Seco "… roughing ae/Dc", SGS "HSM 2.5xD", Helical "- HEM".
+  const { rowCutTag, genericQuote } = await import('./fallback.js');
   const src = fs.readFileSync('app.js', 'utf8');
-  assert.ok(src.includes('const hrTag = (rowTxt.match(/·\\s*(HSM|Rough)\\s*$/i) || [])[1];'), 'generic path flags HSM/Rough rows');
-  assert.ok(src.includes("const hr = (`${c.label ?? ''}`.match(/·\\s*(HSM|Rough)\\s*$/i) || [])[1];"), 'known-tool path flags HSM/Rough rows');
+  assert.ok(src.includes('const hrTag = rowCutTag(rowTxt);'), 'generic path flags HSM/roughing rows');
+  assert.ok(src.includes("const hr = rowCutTag(c.label);"), 'known-tool path flags HSM/roughing rows');
+  assert.ok(src.includes("import { packTool, resolveFeed, genericQuote, ballQuote, preferFinish, radialCovers, thinNote, COAT_LABEL, substrateOf, noRowLine, matchPart, rowCutTag } from './fallback.js';"), 'app imports rowCutTag');
+  const rough = ['Wrought Aluminum Alloy (2014, 5062, 6061, 7050, 7075, 7475) - Rgh', 'x - Rgh.', 'x (Rgh)',
+    'TOOL STEELS MOLD AND DIE STEEL 300M · ≤ 375 Bhn or ≤ 40 HRc · Rough', 'PLASTICS - Unfilled 5% - 20% Filled - Roughing',
+    'SMG 19 · SIDE MILLING - ROUGHING · Zn=4', 'STAINLESS STEELS … 38-45 Rc - Roughing (Ø0.015-0.047)',
+    'Jabro SOLID2 – JS554 · SMG H8 · JS554 Side milling roughing ae/Dc 0.2', 'Carbon Steel, Alloy Steel 180─280HB · VP30RT · Light─Rough Cutting',
+    'Jabro SOLID2 – JS554 – 3C · SMG S1 · JS554..3C Optirough ae/Dc = 0.05'];
+  const hsm = ['TOOL STEELS MOLD AND DIE STEEL · ≤ 655 Bhn or ≤ 60 HRc · HSM', 'ALLOY STEELS 4140 · ≤ 375 Bhn or ≤ 40 HRc · HSM 2.5xD', 'Wrought Aluminum Alloy (2014, 5062, 6061, 7050, 7075, 7475) - HEM'];
+  const none = ['ALUMINUM ALLOYS 2017, 2024, 356, 6061, 7075 · ≤ 150 Bhn or ≤ 88 HRb · Slot', 'ALUMINUM ALLOYS B 2024, 5052, 5086, or 6061, 6063, 7075 · Profile', 'Wrought Aluminum Alloy (2014, 5062, 6061, 7050, 7075, 7475) - Fin',
+    'Wrought aluminum alloys, full hard tempered 100-150 HB (Dormer WMG table, PDF p.7)', 'Aluminum Alloys: Wrought, Solution Treated, Aged · Slot Milling',
+    'Alloy steel (C>0.3) · BL: Left hand flute (for through holes), Tool dia. ø10 - ø16, 6 flutes',
+    'Jabro HSM/TORNADO – JH910 · SMG GR1 · JH910 Slotting', 'Jabro HSM – JH410 · SMG N1 · JH410 Slotting', 'Alloy steels 41xx/43xx/51xx/86xx, 20-30 HRC · Side Cutting', ''];
+  for (const l of rough) assert.equal(rowCutTag(l), 'rough', 'rough: ' + l);
+  for (const l of hsm) assert.equal(rowCutTag(l), 'hsm', 'hsm: ' + l);
+  for (const l of none) assert.equal(rowCutTag(l), null, 'none: ' + l);
+  // The 7050 generic 1/2" carbide end mill uses Helical's Rgh column (16044 RPM / 378 IPM); numbers unchanged, warning now shows.
+  const base = JSON.parse(fs.readFileSync('data/_baseline.json', 'utf8'));
+  const mats = JSON.parse(fs.readFileSync('data/materials.json', 'utf8')).materials, A7 = mats.find(m => m.id === 'al7050');
+  const q = genericQuote({ baseline: base, mode: 'mill', kind: 'End mill', sub: 'carbide', coat: 'uncoated', d: 0.5, z: 4, iso: 'N', mat: A7, ae: 0.125, ap: 0.5 });
+  assert.equal(Math.round(q.rpm), 16044); assert.equal(Math.round(q.ipm), 378);
+  const row = q.text.match(/row “([^”]*)”/)[1]; assert.match(row, / - Rgh$/); assert.equal(rowCutTag(row), 'rough');
   console.log('HSM/Rough amber-flag tests pass'); }
 { // Items 6-9 (ME shop test, Dec 8)
   const { matchPart } = await import('./fallback.js');
