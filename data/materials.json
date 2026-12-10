@@ -1,5 +1,5 @@
 {
- "note": "Specific materials shown in the Material picker. Map a record here ONLY when its source names that material (or a group that plainly covers it, e.g. 'austenitic stainless'). 303 stays separate from 304 and 316. 304 is ss304 and 316 is ss316. The id ss304 used to be the lumped '304, 316' entry; it is kept so saved favorites, recents, and ?mat=ss304 still open 304. A maker line that lumps them (304/316, austenitic stainless, 300 series) lists both ids and sourceGroup stays the maker's wording. No hardness is stored on 304 or 316: printed hardness differs by row. Entries with 'named' (regex) link a record only when its own text names the alloy; otherwise the app shows the ISO group whose printed description ('group' regex) and printed hardness ('hb', HB range) fit, labeled 'matched by group'.",
+ "note": "Specific materials shown in the Material picker. Map a record here ONLY when its source names that material (or a group that plainly covers it, e.g. 'austenitic stainless'). 303 stays separate from 304 and 316. 304 is ss304 and 316 is ss316. The id ss304 used to be the lumped '304, 316' entry; it is kept so saved favorites, recents, and ?mat=ss304 still open 304. A maker line that lumps them (304/316, austenitic stainless, 300 series) lists both ids and sourceGroup stays the maker's wording. No hardness is stored on 304 or 316: printed hardness differs by row. Entries with 'named' (regex) link a record only when its own text names the alloy; otherwise the app shows the ISO group whose printed description ('group' regex) and printed hardness ('hb', HB range) fit, labeled 'matched by group'. 'context' (regex) must also match the row text before 'named' counts (Aluminum 7050: DIN 0.7050 is ductile iron). 'groupNot' (regex) blocks the ISO-group fallback only: rows printed for other specific grades, cast, non-aging or pure aluminum. 'groupHb' = [lo, hi] HB: the group fallback skips a row whose printed hardness misses this window (Aluminum 7075/7050 are aged tempers; a 30 or 60 HB soft-temper row is not theirs). Named rows are not filtered. 'sharedRow' labels a group-matched row as shared, not grade-specific.",
  "materials": [
   {
    "id": "p-mild",
@@ -48,6 +48,33 @@
    "name": "Aluminum 6061",
    "named": "\\b6061\\b",
    "group": "alumin|\\bAl\\b|wrought"
+  },
+  {
+   "id": "al7075",
+   "iso": "N",
+   "name": "Aluminum 7075",
+   "named": "(?:^|[^\\d.])7075(?!\\d)",
+   "group": "alumin|\\bAl\\b|wrought",
+   "groupNot": "(?:^|[^\\d.])A?(?:1050|1100|2011|2014|2017|2024|2218|2618|3003|5005|5025|5052|5056|5062|5083|5086|5154|5454|5754|6005|6013|6060|6061|6063|6068|6073|6082|7005|7050|7075|7175|7475)(?!\\d)|^(?!.*wrought).*(?:\\bcast|\\bADC\\d|\\bAC\\d|\\bAlSi|\\bG-Al|silicon content)|non.?ag(?:ing|ed)|Si\\s*[≥≧>]|Si\\s*\\d+\\s*%?\\s*or above|commercially pure|non.?hardenable|not hardenable|[>≥]\\s*99|bronze|magnesium|copper|brass|\\b4xxx",
+   "groupHb": [
+    100,
+    400
+   ],
+   "sharedRow": "wrought-aluminum"
+  },
+  {
+   "id": "al7050",
+   "iso": "N",
+   "name": "Aluminum 7050",
+   "named": "(?:^|[^\\d.])7050(?!\\d)",
+   "context": "alumin|wrought|\\bAl[A-Z]|\\bAl\\b",
+   "group": "alumin|\\bAl\\b|wrought",
+   "groupNot": "(?:^|[^\\d.])A?(?:1050|1100|2011|2014|2017|2024|2218|2618|3003|5005|5025|5052|5056|5062|5083|5086|5154|5454|5754|6005|6013|6060|6061|6063|6068|6073|6082|7005|7050|7075|7175|7475)(?!\\d)|^(?!.*wrought).*(?:\\bcast|\\bADC\\d|\\bAC\\d|\\bAlSi|\\bG-Al|silicon content)|non.?ag(?:ing|ed)|Si\\s*[≥≧>]|Si\\s*\\d+\\s*%?\\s*or above|commercially pure|non.?hardenable|not hardenable|[>≥]\\s*99|bronze|magnesium|copper|brass|\\b4xxx",
+   "groupHb": [
+    100,
+    400
+   ],
+   "sharedRow": "wrought-aluminum"
   },
   {
    "id": "brass-c360",

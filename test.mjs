@@ -580,7 +580,7 @@ console.log('estimate tests ok');
   for (const g of GRADE_ALIASES) { assert.ok(ids.has(g.id), g.grade); assert.ok(['table','standard','near','alias'].includes(g.how), g.grade + ' ' + g.how); }
   const one = (grade, id, how) => assert.ok(GRADE_ALIASES.some(g => g.grade === grade && g.id === id && g.how === how), grade + ' ' + id);
   one('1045', 'p-med', 'table'); one('1050', 'p-med', 'table'); one('1030', 'p-med', 'table');
-  one('7075', 'al6061', 'table'); one('D2', 'd2-ann', 'table'); one('D2', 'd2-hard', 'table');
+  assert.ok(!GRADE_ALIASES.some(g => g.grade === '7075'), '7075 is its own material now'); one('2024', 'al6061', 'table'); one('6063', 'al6061', 'table'); one('D2', 'd2-ann', 'table'); one('D2', 'd2-hard', 'table');
   one('304L', 'ss304', 'table'); one('316L', 'ss316', 'table'); one('321', 'ss304', 'table'); one('4130', 'p-alloy', 'table');
   one('4142', '4140-ann', 'standard'); one('4142', '4140-ht', 'standard');
   assert.ok(!GRADE_ALIASES.some(g => (g.grade === '1045' || g.grade === '1050') && g.id === 'p-mild'));
@@ -604,7 +604,7 @@ console.log('estimate tests ok');
   assert.doesNotMatch(mats.find(m => m.id === 'ss304').name, /316/);
   const mild = mats.find(m => m.id === 'p-mild');
   assert.equal(matchMat(mild, { label: 'Non-alloy steel (1018, A36, 1045)', iso: 'P', materials: ['p-mild'], sourceGroup: 'Non-alloy steel (1018, A36, 1045)' }), 'named');
-  assert.ok(!mats.some(m => /4142|7075/.test(`${m.name} ${m.named || ''}`)));
+  assert.ok(!mats.some(m => /4142/.test(`${m.name} ${m.named || ''}`)));
   console.log('grade alias tests pass'); }
 // Item 12: 304 and 316 are separate grades. A 304-only row does not feed 316. A lumped row feeds both and keeps the maker's wording. Speeds and feeds are unchanged.
 { const { matchMat, resolveMatId, rpm } = await import('./calc.js');
@@ -1360,3 +1360,58 @@ console.log('estimate tests ok');
   assert.ok(src.includes("Using the Turn numbers for ${c ? 'this insert' : 'the generic turning card'}"), 'generic Face shows Turn numbers');
   assert.ok(fb.includes('Generic carbide insert, turning baseline'), 'Turn generic labeled carbide');
   console.log('items 6-9 tests pass'); }
+
+{ // Aluminum 7075 and 7050 are their own materials (Nathaniel, Dec 10). A row that names the grade wins; a wrought-aluminum row is a labeled shared row; other grades, cast, non-aging and DIN 0.7050 never match.
+  const { matchMat } = await import('./calc.js'); const { genericQuote } = await import('./fallback.js');
+  const mats = JSON.parse(fs.readFileSync('data/materials.json', 'utf8')).materials, g = id => mats.find(m => m.id === id), A5 = g('al7075'), A7 = g('al7050');
+  const base = JSON.parse(fs.readFileSync('data/_baseline.json', 'utf8')), ids = IDX.materials.map(m => m.id), i6 = ids.indexOf('al6061');
+  assert.equal(A5.name, 'Aluminum 7075'); assert.equal(A7.name, 'Aluminum 7050'); assert.equal(A5.iso, 'N'); assert.equal(A7.iso, 'N');
+  assert.deepEqual(ids.slice(i6, i6 + 3), ['al6061', 'al7075', 'al7050'], 'picker order: next to 6061');
+  const row = (label, iso = 'N', x = {}) => ({ label, iso, ...x });
+  assert.equal(matchMat(A5, row('Duralumin-based aluminum alloy Al-Zn-Mg type (7075) · L/D = 3D')), 'named');
+  assert.equal(matchMat(A5, row('General Drilling Operations · Aluminum Alloy 5025,7075')), 'named');
+  assert.equal(matchMat(A5, row('Aluminum Alloys 6061-T6, 7075-T6, 440, 356')), 'named');
+  assert.equal(matchMat(A5, row('Aluminium Alloy （A6061, A7075） Si<5%')), 'named');
+  assert.equal(matchMat(A7, row('Duralumin-based aluminum alloy Al-Zn-Mg type (7075) · L/D = 3D')), null, '7075-only row is not a 7050 number');
+  assert.equal(matchMat(A7, row('Wrought Aluminum Alloy (2014, 5062, 6061, 7050, 7075, 7475) - Rgh')), 'named');
+  assert.equal(matchMat(A5, row('Wrought Aluminum Alloy (2014, 5062, 6061, 7050, 7075, 7475) - Rgh')), 'named');
+  assert.equal(matchMat(A7, row('VDI 3323 22 · Aluminum-wrought alloy, curable, hardened · Hardened · 100 HB · examples SAE 7050, AlCuMg 1, 3.1325')), 'named');
+  assert.equal(matchMat(A5, row('VDI 3323 22 · Aluminum-wrought alloy, curable, hardened · 100 HB · examples SAE 7050, AlCuMg 1')), null, 'a row whose examples name only 7050 is not a 7075 number');
+  // DIN material number 0.7050 (GGG50 ductile iron) is not aluminum 7050
+  for (const iso of ['K', 'N']) for (const lab of ['nodular cast iron, class 65-45-12 / 0.7050 (GGG50), 200 HB', 'DIN 0.7050 (GGG50)']) { assert.equal(matchMat(A7, row(lab, iso)), null, lab); assert.equal(matchMat(A5, row(lab, iso)), null, lab); }
+  assert.equal(matchMat(A7, row('examples SAE 7050', 'N')), null, '7050 needs aluminum context');
+  // Rows printed for another grade, cast, non-aging or pure aluminum never stand in
+  for (const lab of ['Wrought aluminum alloy Al-Mg type (5052) · L/D = 3D', 'Aluminum 6061-T6', 'Aluminum, Magnesium: 6061, T6', 'Aluminum alloy casting / die cast material ADC, AC', 'ALUMINUM ALLOYS - Casting - 8%-12% Si (3xx, A3xx)',
+    'Aluminium alloys: Wrought or wrought and coldworked, non-aging — CMC 30.11, 60 HB', 'Aluminium alloys, Wrought: Non-aged · Hardness: 60 HB', 'Aluminium alloys: Al >99% — CMC 30.3', 'Commercially pure wrought aluminum < 60 HB',
+    'Aluminium alloys Si ≥ 13%', 'COPPER ALLOYS - Aluminum Bronzes', 'Aluminum Alloys: Magnesium Alloys · Slot Milling', 'Wrought aluminium 30 BHN', 'ALUMINUM ALLOYS - Wrought - 8%-12% Si (4xxx) ≤ 28 Rc']) { assert.equal(matchMat(A5, row(lab)), null, '7075: ' + lab); assert.equal(matchMat(A7, row(lab)), null, '7050: ' + lab); }
+  for (const lab of ['Wrought aluminium alloys, hardenable, hardened', 'Aluminium alloys: Wrought or wrought and aged — CMC 30.12, 100 HB', 'Aluminum-wrought alloys, hardenable, 100 HB', 'ALUMINUM ALLOYS - Wrought (1xxx, 2xxx, 3xxx, 5xxx, 6xxx, 7xxx, 8xxx) ≤ 28 Rc']) { assert.equal(matchMat(A5, row(lab)), 'group', lab); assert.equal(matchMat(A7, row(lab)), 'group', lab); }
+  assert.equal(matchMat(g('al6061'), row('Wrought aluminum alloy Al-Mg type (5052) · L/D = 3D')), 'group', '6061 matching is unchanged');
+  assert.equal(matchMat(g('al6061'), row('Duralumin-based aluminum alloy Al-Zn-Mg type (7075)')), 'group');
+  // Real rows: nothing printed for iso K/ductile ever matches 7050; every matched row is aluminum (ISO N)
+  const nodRows = []; let named7075 = 0, named7050 = 0;
+  for (const f of IDX.files) for (const t of J('./data/' + f.file).tools) for (const c of t.conditions) { const txt = [c.label, c.sourceGroup, c.subgroup, c.material].filter(Boolean).join(' ');
+    if (/0\.7050/.test(txt)) nodRows.push(c);
+    for (const m of [A5, A7]) { const r = matchMat(m, c); if (r) assert.equal(c.iso, 'N', `${m.id} matched a non-N row: ${txt}`); }
+    if (matchMat(A5, c) === 'named') named7075++; if (matchMat(A7, c) === 'named') named7050++; }
+  assert.ok(nodRows.length >= 5, 'Iscar 0.7050 (GGG50) rows exist'); for (const c of nodRows) { assert.equal(matchMat(A7, c), null); assert.equal(matchMat(A5, c), null); }
+  assert.ok(named7075 > 100 && named7050 >= 20, `named rows ${named7075} / ${named7050}`);
+  const duc = g('ductile-iron'); assert.ok(nodRows.some(c => matchMat(duc, c) === 'named'), 'ductile iron still takes its 0.7050 (GGG50) rows');
+  // Sumitomo MDA: 7075 has its own printed row; the 5052-only row is not a 7075 number
+  { const sm = J('./data/' + IDX.files.find(f => /sumitomo/i.test(f.brand) && /drill/i.test(f.file)).file).tools.flatMap(t => t.conditions);
+    const r75 = sm.filter(c => /Al-Zn-Mg type \(7075\)/.test(c.label)), r52 = sm.filter(c => /Al-Mg type \(5052\)/.test(c.label)); assert.ok(r75.length && r52.length);
+    for (const c of r75) assert.equal(matchMat(A5, c), 'named'); for (const c of r52) assert.equal(matchMat(A5, c), null); }
+  // Generic cards: never blank (RPM and IPM) in Mill, Drill, Tap, Turn for both grades; named rows beat shared ones; shared rows say so
+  const kinds = { mill: 'End mill', drill: 'Drill', turn: 'Insert', tap: 'Tap' };
+  for (const m of [A5, A7]) for (const mode of Object.keys(kinds)) for (const sub of ['hss', 'cobalt', 'carbide']) for (const coat of ['uncoated', 'tin', 'unknown']) for (const d of [0.0625, 0.25, 0.5, 1, 2]) {
+    const q = genericQuote({ baseline: base, mode, kind: kinds[mode], sub, coat, d, z: mode === 'mill' ? 4 : 2, iso: 'N', mat: m, pitch: mode === 'tap' ? 0.05 : undefined });
+    assert.ok(q && q.rpm > 0 && q.ipm > 0, `${m.id} ${mode} ${sub} ${coat} ${d} blank`); assert.match(q.text, /Source: .* p\. \d+/, `${m.id} ${mode} source+page`); }
+  const gq = (m, mode, sub, d) => genericQuote({ baseline: base, mode, kind: kinds[mode], sub, coat: 'uncoated', d, z: mode === 'mill' ? 4 : 2, iso: 'N', mat: m, pitch: mode === 'tap' ? 0.05 : undefined });
+  { const q = gq(A5, 'drill', 'hss', 0.5); assert.equal(q.sfm, 105); assert.match(q.text, /Aluminum 7075 row/); assert.match(q.text, /OSG .* p\. 351/); assert.match(q.text, /Aluminum Alloy 5052, 7075/);
+    assert.equal(gq(g('al6061'), 'drill', 'hss', 0.5).sfm, 260, '6061 drill stays on Guhring 549/550'); }
+  { const q = gq(A5, 'tap', 'hss', 0.5); assert.equal(q.sfm, 40); assert.match(q.text, /OSG List 11118 p\. 628/); assert.match(q.text, /Aluminum \(6061, 7075\)/); }
+  { const q = gq(A5, 'mill', 'hss', 0.5); assert.equal(q.sfm, 250); assert.match(q.text, /Shared wrought-aluminum row \(it names no 7075\), not Aluminum 7075-specific/); assert.match(q.text, /Hertel .* p\. 1/); }
+  { const q = gq(A7, 'mill', 'carbide', 0.5); assert.equal(q.sfm, 2100); assert.match(q.text, /Aluminum 7050 row/); assert.match(q.text, /Helical Solutions .* p\. 1, row “Wrought Aluminum Alloy \(2014, 5062, 6061, 7050, 7075, 7475\)/); }
+  { const q = gq(A7, 'turn', 'carbide', 2); assert.match(q.text, /Shared wrought-aluminum row \(it names no 7050\)/); assert.match(q.text, /Sandvik Coromant .* p\. 564/); }
+  for (const m of [A5, A7]) for (const mode of Object.keys(kinds)) for (const sub of ['hss', 'carbide']) { const q = gq(m, mode, sub, 0.5), s = gq(g('al6061'), mode, sub, 0.5); assert.ok(q && s); }
+  const src = fs.readFileSync('app.js', 'utf8'); assert.ok(src.includes("matSel()?.sharedRow && matchMat(matSel(), c) === 'group'"), 'known-tool card says SHARED ROW');
+  console.log('aluminum 7075 / 7050 tests pass'); }

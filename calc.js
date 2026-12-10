@@ -95,12 +95,14 @@ export function hardnessHB(text) {
 export function matchMat(m, c) {
   if (c.excludeMaterials?.includes(m.id)) return null; // explicit refusal: a printed row that must not match this material even when its text names the alloy
   const text = [c.label, c.sourceGroup, c.subgroup, c.material].filter(Boolean).join(' ');
-  if (c.materials?.includes(m.id) || (m.named && new RegExp(m.named, 'i').test(text))) {
+  if (c.materials?.includes(m.id) || (m.named && new RegExp(m.named, 'i').test(text) && (!m.context || new RegExp(m.context, 'i').test(text)))) {
     if (!m.hb) return 'named'; const h = hardnessBand(text); return !h || (h[0] <= m.hb[1] && h[1] >= m.hb[0]) ? 'named' : null; }
   if (c.materials && !m.named || c.strictMaterials) return null; // strictMaterials: the row matches only its own materials list or a printed grade name, never an ISO-group fallback
   if (c.iso !== '*' && c.iso !== m.iso) return null;
   if (m.group && !new RegExp(m.group, 'i').test(text)) return null;
+  if (m.groupNot && new RegExp(m.groupNot, 'i').test(text)) return null; // group fallback only: a row printed for another grade, cast, or non-aging aluminum never stands in
   if (m.hb) { const h = hardnessBand(text); if (h && !(h[0] <= m.hb[1] && h[1] >= m.hb[0])) return null; }
+  if (m.groupHb) { const h = hardnessBand(text); if (h && !(h[0] <= m.groupHb[1] && h[1] >= m.groupHb[0])) return null; }
   return 'group'; }
 // Picker aliases only. Choosing one sets an existing material id. matchMat does not read this, so no speed or feed changes.
 // 'table' = a loaded maker table prints that grade in this material's group. 'standard' = well-known class membership, labeled as such.
@@ -110,7 +112,7 @@ export const GRADE_ALIASES = [
   ['304L', 'ss304'], ['316L', 'ss316'], ['321', 'ss304'], // 321 has no printed row of its own, so it stays on 304. The picker note says it is not a 321 number.
   ['410', 'ss400'], ['416', 'ss400'],
   ['13-8', 'ss17-4ph'], ['15-5', 'ss17-4ph'],
-  ['2024', 'al6061'], ['6063', 'al6061'], ['7075', 'al6061'],
+  ['2024', 'al6061'], ['6063', 'al6061'],
   ['4130', 'p-alloy'], ['4330', 'p-alloy'], ['8620', 'p-alloy'],
   ['D2', 'd2-ann'], ['D2', 'd2-hard'],
 ].map(([grade, id]) => ({ grade, id, how: 'table' })).concat([
@@ -222,6 +224,7 @@ export const MAT_CLASS = [
   [/^ss400/, /ferrit|martensit|\b4[0-4]\d\b/i, /austenit|\b30\d|\b31\d|duplex/i],
   [/^ss17-4/, /precipitation|17-?4|\bPH\b/i, /austenit|ferrit/i],
   [/^al6061/, /wrought|\b6061\b|\b6xxx\b/i, /(?!)/],
+  [/^al70(75|50)/, /wrought|\b7xxx\b/i, /(?!)/], // a row naming 7075/7050 is 'named' (tier 0); a wrought-aluminum row is the shared class row (tier 2)
   [/^brass/, /brass|free.?cutting copper|Cu-?Zn|copper[- ]zinc/i, /(?!)/]]; // brass rows (and free-cutting copper alloy rows) are C360's class rows; bronze/copper-only rows are a near match in no-brand numbers only // 6061 is a wrought alloy: rows naming wrought aluminum are its class rows; nothing is rejected
 // HRB -> HB (standard table, DERIVED for matching only).
 const HRB_HB = [[60, 107], [70, 125], [75, 137], [80, 150], [85, 163], [90, 185], [95, 210], [100, 240]];
