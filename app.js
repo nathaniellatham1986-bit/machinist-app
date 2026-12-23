@@ -537,7 +537,7 @@ function run() { tapBox(); updateFindLink(); favMark();
   else if (held && matSel() && !(held.conditions || []).some(c => isoOk(c) && (c.sfm || c.feed || c.printed))) w += `<div class="out"><span class="warn">${esc(noRowLine(held, matSel()))}</span></div>`;
   if (mode === 'turn') {
     if (c?.ap && v('apT')) { const u = toIn(1, c.ap.unit), a = v('apT'); if ((c.ap.min != null && a < c.ap.min * u - 1e-6) || a > c.ap.max * u + 1e-6) w += `<div class="warn">DOC ${a} in is outside the ${c.status === 'shop-proven' ? 'recorded' : 'manufacturer'} range</div>`; }
-    if (/Groove|Part/.test($('top').value)) w += `<div class="out">${c?.insertWidth ? `Blade / insert width: ${c.insertWidth.value ?? c.insertWidth.label} ${c.insertWidth.unit} (manufacturer)<br>` : ''}Reduce feed near center${$('top').value === 'Part' ? ' (last ~0.1 in before part-off)' : ''}. <span class="tag">GENERAL GUIDANCE, not manufacturer data</span></div>`;
+    if ($('top').value === 'Groove' || $('top').value === 'Part' && c?.insertWidth) w += `<div class="out">${c?.insertWidth ? `Blade / insert width: ${c.insertWidth.value ?? c.insertWidth.label} ${c.insertWidth.unit} (manufacturer)<br>` : ''}${$('top').value === 'Part' ? '' : 'Reduce feed near center. <span class="tag">GENERAL GUIDANCE, not manufacturer data</span>'}</div>`;
     if (v('len') && v('d') && v('len') / v('d') > 4 && $('sup').value === 'none') w += `<div class="warn">Slender part: L/D ${(v('len') / v('d')).toFixed(1)} > 4 with no support. Consider a tailstock or steady rest. <span class="tag">GENERAL GUIDELINE, not manufacturer data</span></div>`;
   }
   if (mode === 'drill' && v('hd') && v('d')) { const r = v('hd') / v('d'); w += `<div class="out">Hole depth ${uLen(v('hd'), 3)} = ${r.toFixed(1)}×D${r > 3 ? ' · <span class="warn">past ~3×D: consider peck drilling / chip clearing</span>' : ''} <span class="tag">GENERAL GUIDANCE, not manufacturer</span></div>`; }
@@ -598,6 +598,17 @@ function run() { tapBox(); updateFindLink(); favMark();
     if (o.capped) BAR.capped = true;
     BAR.push(['RPM', Math.round(o.rpm)], BAR.ipr ? [metric ? 'mm/rev' : 'IPR', uFeed(v('fpt'))] : [metric ? 'mm/min' : 'IPM', uIpm(o.ipm, mode === 'mill' ? 1 : 2)]);
   }
+  // Parting shop advice (ME, Dec 8): two gray lines right after the SFM / feed cards, not catalog numbers.
+  let partAdvice = '';
+  if (PART() && v('sfm') > 0) {
+    const mx = v('maxRpm'), LBL = 'Shop advice (ME), not a catalog number';
+    const a = mx > 0 ? `In G96 the RPM climbs as the blade heads to center. Clamp RPM (machine Max RPM): <b>${Math.round(mx)}</b> RPM.`
+      : 'In G96 the RPM climbs as the blade heads to center. Set a G50 RPM clamp (enter your machine Max RPM) next to the SFM.';
+    const f = v('fpt'), b = f > 0 ? `Cut feed about 50% for the last ~1/8" before center so the part doesn\'t snap off: <b>${uFeed(f / 2)}</b> ${metric ? 'mm/rev' : 'IPR'} (half of ${uFeed(f)}).`
+      : 'Cut feed about 50% for the last ~1/8" before center so the part doesn\'t snap off.';
+    partAdvice = `<div class="out mut" id="partAdvice"><div><span class="mut">${LBL}:</span> ${a}</div><div><span class="mut">${LBL}:</span> ${b}</div></div>`;
+  }
+  srcC += partAdvice;
   cards += srcC;
   }
   $('apT').closest('label').style.display = PG() ? 'none' : '';

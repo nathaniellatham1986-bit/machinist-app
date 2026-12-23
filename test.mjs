@@ -1330,9 +1330,39 @@ console.log('estimate tests ok');
   assert.ok(Math.abs(part304.fpt - 0.0048) < 1e-6, 'Part 304 = Seco printed start feed .0048 ipr, 3 mm insert width');
   assert.equal(Math.round(part304.sfm), 390);
   assert.match(part304.text, /Blade width: this row is printed for a 3 mm insert width/);
-  const gr304 = Q('ss304', 'Groove'); assert.match(gr304.series, /grooving/i); assert.ok(gr304.fpt < 0.005);
+  // Dec 8 cleanup: Swiss small-part lines (DuoForceCut, DuoJustCut, TetraForce-Cut, TinyMini-Turn, MiniV-LockGroove ...) and printed insert widths
+  // under 2 mm are out of generic Part/Groove. Generic cells use a row with a printed blade width at or nearest 3 mm.
+  // 304 groove: Seco Grooving CP500 SMG M2, w 0.079-0.157 in (2.01-3.99 mm), f .0055 ipr, 355 SFM (p.535).
+  const gr304 = Q('ss304', 'Groove'); assert.match(gr304.series, /Grooving CP500/); assert.match(gr304.text, /SMG M2 .* w 0\.079-0\.157 in/);
+  assert.ok(Math.abs(gr304.fpt - 0.0055) < 1e-6); assert.equal(Math.round(gr304.sfm), 355);
+  const sw = /duoforcecut|duojustcut|tetraforce|tinymini|tinyinternal|faceminicut|addinternalcut|miniv-lockgroove/i;
+  for (const m of [...mats, { id: null, iso: 'M' }, { id: null, iso: 'P' }]) for (const op of ['Part', 'Groove']) {
+    const q = genericQuote({ baseline: base, mode: 'turn', kind: 'Insert', sub: 'carbide', coat: 'uncoated', d: 4, iso: m.iso, mat: m.id ? m : null, op });
+    if (!q || q.noBaseline) continue;
+    assert.ok(!sw.test(q.series), `Swiss small-part line on generic ${op} ${m.id ?? m.iso}: ${q.series}`);
+    assert.ok(!(q.fpt < 0.0005), `.0004-level feed on generic ${op} ${m.id ?? m.iso}`);
+  }
+  // 316 never uses Sandvik "Austenitic, cast: PH-hardened — CMC 15.22, 330 HB".
+  for (const op of ['Part', 'Groove', null]) assert.ok(!/15\.22|PH-hardened/.test(Q('ss316', op).text ?? ''), `316 ${op} uses Sandvik PH-hardened cast row`);
+  // Seco SMG codes follow Seco's own p.770 table: M1 = 303, so a Seco SMG M1 row is not a 304/316 row.
+  const { matchMat } = await import('./calc.js');
+  assert.equal(matchMat(g('ss304'), { label: 'Grooving CP500 · SMG M1 · w 0.079-0.157 in', iso: 'M' }), null);
+  assert.equal(matchMat(g('ss303'), { label: 'Grooving CP500 · SMG M1 · w 0.079-0.157 in', iso: 'M' }), 'group');
+  // Seco SMG N1 (aluminum Si < 9%, reference 7075-T6) serves the wrought aluminums; N11 (copper) never serves an aluminum; N2 (9-16% Si) is not 6061.
+  assert.equal(matchMat(g('al7075'), { label: 'Cut-off HX · SMG N1 · cb -14 · w 3 mm', iso: 'N' }), 'group');
+  assert.equal(matchMat(g('al6061'), { label: 'Cut-off HX · SMG N1 · cb -14 · w 3 mm', iso: 'N' }), 'group');
+  assert.equal(matchMat(g('al7075'), { label: 'Cut-off HX · SMG N11 · cb -14 · w 3 mm', iso: 'N' }), null);
+  assert.equal(matchMat(g('al6061'), { label: 'Cut-off HX · SMG N2 · cb -14 · w 3 mm', iso: 'N' }), null);
+  assert.equal(matchMat(g('ss316'), { label: 'Cut-off TGP45 · SMG M3 · w 3 mm', iso: 'M' }), 'group');
   for (const m of mats) for (const op of ['Part', 'Groove']) { const q = Q(m.id, op); if (!q || q.noBaseline) continue; assert.ok(!/turning/i.test(q.series) || /parting|grooving/i.test(q.series), `${op} ${m.id} uses ${q.series}`); }
   const pl = Q('plastic', 'Part'); assert.ok(pl.noBaseline && /Check the blade width/.test(pl.partWarn));
+  // ME, Dec 23: the generic OD Groove card never uses face-grooving or internal-grooving rows.
+  const fi = /face[\s-]*groov|internal[\s-]*groov|GFQR|MIFR|S-SL5N|tinyinternal|TCF18L/i;
+  for (const m of mats) { const q = Q(m.id, 'Groove'); if (!q || q.noBaseline) continue; assert.ok(!fi.test(q.series + ' ' + (q.text ?? '')), `Groove ${m.id} uses face/internal grooving row ${q.series}`); }
+  // 7075 / 7050 never use a copper row, and never fall back to the ISO N group cell (Seco N11 copper).
+  for (const id of ['al7075', 'al7050']) for (const op of ['Part', 'Groove']) { const q = Q(id, op); assert.ok(q.noBaseline || !/copper|brass|N11|Group number/i.test((q.text ?? '') + ' ' + (q.series ?? '')), `${id} ${op} uses copper/group row`); }
+  const p7075 = Q('al7075', 'Part'); assert.match(p7075.text, /SMG N1\b/); assert.ok(Math.abs(p7075.fpt - 0.0065) < 1e-6); assert.equal(Math.round(p7075.sfm), 1100);
+  const p6061 = Q('al6061', 'Part'); assert.match(p6061.text, /SMG N1\b/); assert.equal(Math.round(p6061.sfm), 1100);
   console.log('parting/grooving tests pass'); }
 { // Item 3: generic Thread must keep a speed (Turn row) so the TPI/pitch field can set the feed.
   const { ballQuote } = await import('./fallback.js');

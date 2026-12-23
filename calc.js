@@ -91,9 +91,43 @@ export function hardnessHB(text) {
   let le, a, b, u; if (m) [, le, a, b, u] = m; else { m = s.match(new RegExp(`${U}\\s*(≤|<=|<)?\\s*(\\d+)(?:\\s*[-–~]\\s*(\\d+))?`, 'i')); if (!m) return null; [, u, le, a, b] = m; }
   const hrc = /r/i.test(u) && !/bhn/i.test(u), f = x => hrc ? hrcToHb(+x) : +x;
   return le && !b ? [0, f(a)] : [f(a), f(b ?? a)]; }
+// Seco material groups (SMG v2), Seco Turning Navigator SMG table p.770-772: each code's printed reference material.
+// Seco's codes collide with other makers' codes (Seco M1 = 303 free-cutting; Sandvik MC M1 = austenitic), so a Seco row is
+// mapped by Seco's own table, never by the bare code. Values: [app material ids the code serves, 'named' if the reference is that grade].
+export const SECO_SMG = {
+  P1: [['p-mild'], false],            // Free-cutting steels, 1213
+  P2: [['p-mild'], false],            // Low alloy ferritic steels, C < 0.25%
+  P3: [['p-mild'], false],            // Ferritic & ferritic/pearlitic steels, C < 0.25%
+  P4: [['p-med'], true],              // 1045
+  P5: [['4140-ann', 'p-alloy', '4340-ann'], false], // Low-alloy structural steels, 0.25-0.67% C, 4140 (no hardness printed)
+  P6: [[], false], P7: [[], false],   // 1095, 52100
+  P8: [['h13-ann'], true],            // Tool steels, H13
+  P11: [['ss400'], true],             // Ferritic & martensitic stainless, 420
+  M1: [['ss303'], true],              // Free-cutting austenitic stainless, 303
+  M2: [['ss304'], true],              // Low alloy austenitic stainless, 304
+  M3: [['ss316'], true],              // Medium alloy austenitic stainless, 316 L
+  M4: [[], false], M5: [[], false],   // Duplex
+  K1: [['gray-iron'], false],
+  K4: [['ductile-iron'], false], K5: [['ductile-iron'], false],
+  N1: [['al6061', 'al7075', 'al7050'], false], // Aluminum alloys, Si < 9%, reference 7075-T6 (p.771): the wrought aluminum group
+  N2: [[], false], N3: [[], false],   // Aluminum alloys 9-16% Si (413.2) and Si > 16%: cast high-silicon, not a wrought 6xxx/7xxx row
+  N11: [['brass-c360'], false],
+  S3: [['in718'], true],              // Nickel based superalloys, Inconel 718
+  S12: [['ti64'], true],              // Titanium (a+b), TiAl6V4
+  H5: [['4140-ht'], true],            // Quenched & tempered steels 38-56 HRC, 4140
+  H8: [['h13-hard'], true],           // Tool steels 38-64 HRC, H13
+  H11: [['ss400'], true],             // Martensitic stainless 38-50 HRC, 420
+  H12: [['ss17-4ph'], true],          // PH stainless, 17-4PH
+};
+// The Seco SMG code on a row ("SMG M2" / "SMG v2 M2"), or null when the row is not a Seco SMG row.
+// Only on Seco parting / grooving (cut-off) rows, where the cleanup maps them (a Seco row names its series in the label: "Cut-off TGP45 · SMG M2", "Grooving CP500 · SMG M2").
+// Other Seco SMG rows (turning, drilling, milling) keep the matching they had, so this cleanup moves no drill, mill or plain turning card.
+export function secoSmg(c) { const s = [c?.subgroup, c?.label, c?.sourceGroup].filter(Boolean).join(' '); if (!/cut.?off|grooving|parting/i.test(s)) return null; const m = s.match(/\bSMG(?:\s+v2)?\s+([A-Z]{1,2}\d+)\b/); return m ? m[1] : null; }
 // Material match: 'named' when the record names the alloy, 'group' when its printed group/hardness fits, else null.
 export function matchMat(m, c) {
   if (c.excludeMaterials?.includes(m.id)) return null; // explicit refusal: a printed row that must not match this material even when its text names the alloy
+  const smg = secoSmg(c);
+  if (smg && SECO_SMG[smg]) { const [ids, named] = SECO_SMG[smg]; return ids.includes(m.id) ? 'group' : null; }
   const text = [c.label, c.sourceGroup, c.subgroup, c.material].filter(Boolean).join(' ');
   if (c.materials?.includes(m.id) || (m.named && new RegExp(m.named, 'i').test(text) && (!m.context || new RegExp(m.context, 'i').test(text)))) {
     if (!m.hb) return 'named'; const h = hardnessBand(text); return !h || (h[0] <= m.hb[1] && h[1] >= m.hb[0]) ? 'named' : null; }
@@ -238,7 +272,9 @@ export const matPrefOld = (id, c) => { const s = [c.label, c.sourceGroup, c.subg
   if (id === 'ss304' || id === 'ss316') return AUST.test(s) && !NONAUST.test(s) ? 0 : NONAUST.test(s) ? 2 : 1;
   return 1; };
 export const matBad = (m, c) => { const s = [c.label, c.sourceGroup, c.subgroup, c.material].filter(Boolean).join(' ').replace(/\([^)]*not transcribed[^)]*\)/gi, ''), k = MAT_CLASS.find(([r]) => r.test(m?.id ?? ''));
-  return hbOff(m, s) || !!k && k[2].test(s) && !k[1].test(s.replace(k[2], '')) && !k[3]?.test(s) || (m?.id === 'ss304' || m?.id === 'ss316') && NONAUST.test(s) && !AUST.test(s); };
+  return hbOff(m, s) || !!k && k[2].test(s) && !k[1].test(s.replace(k[2], '')) && !k[3]?.test(s) || (m?.id === 'ss304' || m?.id === 'ss316') && NONAUST.test(s) && !AUST.test(s)
+  // 316 is not a PH grade: Sandvik "Austenitic, cast: PH-hardened — CMC 15.22, 330 HB" is never a generic 316 parting/turning row (ME, Dec 8).
+  || m?.id === 'ss316' && /PH[- ]hardened|\b15\.22\b/i.test(s); };
 // Printed row text. Decimal commas (0,25) and dashes are normalized so carbon windows compare as 0.25.
 export const rowBits = c => [c?.label, c?.sourceGroup, c?.subgroup, c?.material].filter(Boolean).join(' ');
 const normCarbon = s => String(s ?? '').replace(/(\d),(\d)/g, '$1.$2').replace(/[–—−]/g, '-').replace(/…/g, '...').replace(/[\u2009\u202f\u00a0]/g, ' ');
