@@ -548,6 +548,15 @@ export function genericQuote({ baseline, mode, kind, sub = 'hss', coat = 'uncoat
   const parting = mode === 'turn' && (op === 'Part' || op === 'Groove');
   // ISO N mixes aluminum and copper/brass: an aluminum Part/Groove card never takes an ISO N group cell (7075 Part fell to Seco N11 copper, Dec 23).
   if (parting && hit?.group && /^al/.test(mat?.id ?? '')) hit = null;
+  // Never a blank card (standing rule): when no printed parting/grooving row fits, still show an RPM and IPM from the best printed row, labeled with what it is.
+  let borrowNote = '';
+  if (parting && !hit && op === 'Groove' && /^al/.test(mat?.id ?? '')) {
+    // 7075/7050 Groove: no printed external grooving row fits (Iscar's are face grooving; Sandvik GC1125 p.26 CMC 30.11 is printed "non-aging", which 7075/7050 exclude).
+    // Use the material's own printed aluminum cut-off row (Seco Cut-off HX SMG N1 p.559, 3 mm), the same row as its Part card.
+    const ph = genericCell(baseline, { ...q, op: 'Part' }, mat);
+    if (ph && !ph.group && !/copper|brass|bronze/i.test(ph.c.row || '') && !FACE_INT_GROOVE.test(ph.c.series + ' ' + ph.c.row)) { hit = ph; borrowNote = 'No printed external grooving row fits ' + String(mat.name || '').replace(/\s*\(.*$/, '') + '; this is its printed aluminum cut-off (parting) row, used for grooving'; }
+  }
+  if (parting && !hit && mat?.id === 'plastic') return plasticPartQuote({ d, maxRpm, op });
   if (parting && !hit) return { sfm: 0, fpt: 0, rpm: 0, ipm: 0, derive: [], text: '', noBaseline: true,
     partWarn: 'No printed parting/grooving row for this material. No feed shown. Check the blade width and the maker\'s parting table.' };
   // No row for the picked tool material: use the next one that runs no faster (HSS <-> cobalt; carbide -> cobalt/HSS), labeled.
@@ -627,6 +636,7 @@ export function genericQuote({ baseline, mode, kind, sub = 'hss', coat = 'uncoat
   const short = String(mat?.name || '').replace(/\s*\(.*$/, '');
   text += '. ' + (hit.group ? `Group number (ISO ${iso})${short ? `, not ${short}-specific` : ''}` : c.tier >= NEAR_TIER ? `Nearest printed class (${mat.nearName}), not a ${short} row` : c.tier >= 4 ? `Matched by printed hardness, not a ${short} row` : c.tier === 2 && mat.sharedRow ? `Shared ${mat.sharedRow} row (it names no ${short.replace(/^Aluminum /, '')}), not ${short}-specific` : `${short} row`);
   if (subNote) text += '. ' + subNote;
+  if (borrowNote) text += '. ' + borrowNote;
   const pg = pageNum(c.page);
   const rng = (a, b, d) => `${fmt(a, d)}–${fmt(b, d)}`;
   text += `. Speed: ${c.sfmHi > c.sfm ? `low end of printed range ${rng(c.sfm, c.sfmHi)} SFM` : 'as printed'}`;
@@ -650,6 +660,23 @@ export function genericQuote({ baseline, mode, kind, sub = 'hss', coat = 'uncoat
     url: c.url, page: c.page, brand: c.brand, series: c.series, catalog: c.catalog, derived: [],
   };
 }
+// Plastics: no maker in the data prints a plastic parting/grooving row with a feed (Iscar prints plastic parting speeds only).
+// Speed: Iscar "Parting cutting speeds" p.613, "ISCAR 29: Non-metallic, duroplastics, fiber plastics", grade IC908/808, 40-165 m/min (low end).
+// Feed: Iscar DGN parting/grooving inserts p.539, column "f groove (mm/rev)", DGN 3102C (3.1 mm), 0.10-0.25 mm/rev; the table prints no workpiece material (low end).
+function plasticPartQuote({ d, maxRpm = 0, op }) {
+  const sfm = 40 * 3.280839895, fpt = 0.10 / 25.4;
+  const o = turn({ sfm, d, ipr: fpt, ap: 0.04, maxRpm });
+  const text = 'Generic carbide insert, turning baseline. Plastics row: printed plastic parting speed, with a printed parting/grooving feed that Iscar prints for all materials.'
+    + ' Speed: low end of printed range ' + Math.round(sfm) + '–' + Math.round(165 * 3.280839895) + ' SFM (40–165 m/min); chip load: low end of printed range .0039–.0098 (0.10–0.25 mm/rev); parting/grooving feed depends on blade width, check the blade.'
+    + ' Source: Iscar Parting cutting speeds p. 613, row “ISCAR 29: Non-metallic, duroplastics, fiber plastics”, grade IC908/808.'
+    + ' Feed source: Iscar DGN inserts p. 539, DGN 3102C, column “f groove (mm/rev)”; that table prints no workpiece material, so the feed is not plastic-specific.'
+    + ' Blade width: DGN 3102C is a 3.1 mm insert; check your blade.'
+    + (op === 'Groove' ? ' Iscar prints this speed for parting; used for grooving.' : '');
+  return { step: 5, estimate: true, sfm, fpt, feedKind: 'ipr', rpm: o.rpm, ipm: o.ipm, thin: null, text, warn: '', caution: 'No maker prints a plastic parting/grooving feed. Feed shown is Iscar DGN p. 539, printed for all materials. Check the blade width and the maker\'s parting table.',
+    note: '', hardNote: '', capped: false, sfmAdj: '', smallNote: '', shopHalf: '', group: false, coatUsed: null, coatNote: '', unsure: false,
+    url: '', page: '613', brand: 'Iscar', series: 'Parting cutting speeds', catalog: '', derived: [] };
+}
+
 // Ball nose with no printed ball-nose cell for this pick: the square end-mill generic quote stands in, with its own substrate/coating rules, labeled DERIVED.
 export function ballQuote(args) {
   // Only a Mill pick with Tool type Ball nose uses ball-nose cells. Drill, tap, turn and flat end mills get the plain generic quote (ME shop test, Dec 8).

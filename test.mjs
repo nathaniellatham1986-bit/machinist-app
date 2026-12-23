@@ -1355,7 +1355,15 @@ console.log('estimate tests ok');
   assert.equal(matchMat(g('al6061'), { label: 'Cut-off HX · SMG N2 · cb -14 · w 3 mm', iso: 'N' }), null);
   assert.equal(matchMat(g('ss316'), { label: 'Cut-off TGP45 · SMG M3 · w 3 mm', iso: 'M' }), 'group');
   for (const m of mats) for (const op of ['Part', 'Groove']) { const q = Q(m.id, op); if (!q || q.noBaseline) continue; assert.ok(!/turning/i.test(q.series) || /parting|grooving/i.test(q.series), `${op} ${m.id} uses ${q.series}`); }
-  const pl = Q('plastic', 'Part'); assert.ok(pl.noBaseline && /Check the blade width/.test(pl.partWarn));
+  // Never a blank card (standing rule, Dec 23): every generic Part/Groove card shows an RPM and an IPM.
+  for (const iso of ['P', 'M', 'N']) for (const op of ['Part', 'Groove']) { const q = genericQuote({ baseline: base, mode: 'turn', kind: 'Insert', sub: 'carbide', coat: 'uncoated', d: 4, iso, mat: null, op }); assert.ok(q && !q.noBaseline && q.rpm > 0 && q.ipm > 0, 'blank generic ' + op + ' ISO ' + iso); }
+  for (const m of mats.map(m => m.id)) for (const op of ['Part', 'Groove']) { const q = Q(m, op); assert.ok(q && !q.noBaseline && q.rpm > 0 && q.ipm > 0 && q.sfm > 0 && q.fpt > 0, 'blank generic ' + op + ' card for ' + m); }
+  // 7075/7050 Groove: no printed external grooving row fits (Sandvik GC1125 p.26 CMC 30.11 is printed "non-aging"); the card uses the material's own
+  // printed aluminum cut-off row (Seco Cut-off HX SMG N1 p.559, 3 mm), labeled as a cut-off row used for grooving. Never copper, never face grooving.
+  for (const id of ['al7075', 'al7050']) { const q = Q(id, 'Groove'); assert.match(q.text, /SMG N1\b/); assert.match(q.text, /cut-off \(parting\) row, used for grooving/); assert.equal(Math.round(q.sfm), 1100); assert.ok(Math.abs(q.fpt - 0.0065) < 1e-6); }
+  assert.match(Q('al6061', 'Groove').text, /CMC 30\.11/);
+  // Plastics: Iscar parting speed p.613 (ISCAR 29, IC908/808, 40 m/min low end) with Iscar DGN p.539 f groove, DGN 3102C, 0.10 mm/rev low end, labeled not plastic-specific.
+  for (const op of ['Part', 'Groove']) { const q = Q('plastic', op); assert.equal(Math.round(q.sfm), 131); assert.ok(Math.abs(q.fpt - 0.1 / 25.4) < 1e-6); assert.match(q.text, /Iscar Parting cutting speeds p\. 613/); assert.match(q.text, /Iscar DGN inserts p\. 539/); assert.match(q.caution, /printed for all materials/); }
   // ME, Dec 23: the generic OD Groove card never uses face-grooving or internal-grooving rows.
   const fi = /face[\s-]*groov|internal[\s-]*groov|GFQR|MIFR|S-SL5N|tinyinternal|TCF18L/i;
   for (const m of mats) { const q = Q(m.id, 'Groove'); if (!q || q.noBaseline) continue; assert.ok(!fi.test(q.series + ' ' + (q.text ?? '')), `Groove ${m.id} uses face/internal grooving row ${q.series}`); }
