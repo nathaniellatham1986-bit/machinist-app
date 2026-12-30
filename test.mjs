@@ -1386,8 +1386,8 @@ console.log('estimate tests ok');
   const { rowCutTag, genericQuote } = await import('./fallback.js');
   const src = fs.readFileSync('app.js', 'utf8');
   assert.ok(src.includes('const hrTag = rowCutTag(rowTxt);'), 'generic path flags HSM/roughing rows');
-  assert.ok(src.includes("const hr = rowCutTag(c.label);"), 'known-tool path flags HSM/roughing rows');
-  assert.ok(src.includes("import { packTool, resolveFeed, genericQuote, ballQuote, preferFinish, radialCovers, thinNote, COAT_LABEL, substrateOf, noRowLine, matchPart, rowCutTag } from './fallback.js';"), 'app imports rowCutTag');
+  assert.ok(/const hr = rowCutTag\(c\.label\)[^;]*;/.test(src), 'known-tool path flags HSM/roughing rows');
+  assert.ok(/import \{[^}]*\browCutTag\b[^}]*\} from '\.\/fallback\.js';/.test(src), 'app imports rowCutTag');
   const rough = ['Wrought Aluminum Alloy (2014, 5062, 6061, 7050, 7075, 7475) - Rgh', 'x - Rgh.', 'x (Rgh)',
     'TOOL STEELS MOLD AND DIE STEEL 300M · ≤ 375 Bhn or ≤ 40 HRc · Rough', 'PLASTICS - Unfilled 5% - 20% Filled - Roughing',
     'SMG 19 · SIDE MILLING - ROUGHING · Zn=4', 'STAINLESS STEELS … 38-45 Rc - Roughing (Ø0.015-0.047)',
