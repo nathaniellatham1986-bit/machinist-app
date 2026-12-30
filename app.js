@@ -1,7 +1,7 @@
 import { MODES, migrate, forMode, upsertMachine, dedupeMachines, removeMachine, liveFrom, LATHE_TYPES, showMach, machLimits } from './recall.js';
 import { enhance } from './combo.js';
 import { estimate, borrowOther, ESTIMATES_ON, EST_MODES, RUNG3_ON, sizeTxt } from './estimate.js';
-import { packTool, resolveFeed, genericQuote, ballQuote, hemQuote, hemRow, hemRadialLimit, printedAe, thinIncluded, thinIncludedNote, preferFinish, radialCovers, thinNote, COAT_LABEL, substrateOf, noRowLine, matchPart, rowCutTag } from './fallback.js';
+import { packTool, resolveFeed, genericQuote, ballQuote, hemQuote, hemRow, hemRadialLimit, printedAe, printedWocNote, thinIncluded, thinIncludedNote, preferFinish, radialCovers, thinNote, COAT_LABEL, substrateOf, noRowLine, matchPart, rowCutTag } from './fallback.js';
 import { matBad, brandUsable, commonDrillMm, nice, compute, wocRescale, UNIT_HP, sulph303, medForMild, mildCarbonNote, dropMedWhenLow, dataAt, dataRank, withPairs, holdReview, noDataWhy, sharedPartial, partialListNote, drill, turn, tap, pick, coolModes, COOL_NAMES, shared303, printedAt, printedRun, matchMat, passOf, cutOf, turnOpOf, turnOpsOf, kindOf as kindOf0, isBallNose, ballEffDia, scallopHeight, INDEXABLE_ON, bodyAt, bodyDc, indexablePair, indexableWocs, millIndexable, tapTypeOf, boreLimit, gradeList, pickGrade, gradesOf, geoName, css, stickoutFactor, usedFzParts, torqueNeedNm, iprFromFz, fzFromPerD, matPref, threadPitchIn, inRange, isTaperThread, threadFeed, pitchCovers, distinctName, lowEnd, drillRank, isGun, isMFDrill, rangeText, classifyOverride, classifyEng, engFrac, drillTier, rowDia, rowExcludes, toolLifeOf, GRADE_ALIASES, resolveMatId } from './calc.js';
 let PASSNOTE = ''; // Review3 #4: set when the chosen Pass has no rows for this tool
 const $ = id => document.getElementById(id);
@@ -594,16 +594,16 @@ function run() { MILLRUN = null; tapBox(); updateFindLink(); favMark();
   if (c?.paired) w += `<div class="warn">PAIRED BY THIS APP: speed and feed come from two different ${esc(c.source.manufacturer)} catalog pages, not one manufacturer row. Speed: “${esc(c.sourceGroup ?? c.label.split(' · speed table')[0])}” (${c.source.page ? 'p.' + esc(c.source.page) : 'speed table'}). Feed: “${esc(c.feedLabel)}” (${fpg ? 'p.' + esc(fpg) : 'feed table'}).</div>`;
   // User WOC differs from the WOC the maker printed its chip load at: rescale (ME safety report, Dec 29). Applies to every Cut value.
   const aePrinted = mode !== 'mill' ? null : c ? ((c.feed?.kind && c.feed.kind !== 'fz') ? null : printedAe(c, curTool())) : (gq?.aePrinted ?? null);
-  const rs0 = aePrinted > 0 && ENG.ae === 'yours' ? wocRescale(frac.ae, aePrinted) : null;
-  // At the printed WOC keep the card exactly as it was.
-  const RS = rs0 && rs0.state !== 'same' ? rs0 : null;
+  const rs0 = aePrinted > 0 ? wocRescale(frac.ae, aePrinted) : null;
+  // Above the printed WOC always rescale, whether the WOC is typed or a default. At or below it: bare printed chip load.
+  const RS = rs0 && (rs0.state === 'rescaled' || (rs0.state === 'capped' && ENG.ae === 'yours')) ? rs0 : null;
   const rsNote = (fz) => {
     if (!RS || RS.state === 'same') return '';
     const pct = x => `${+(x * 100).toFixed(2)}%`, f = x => uFeed(x, 5).replace(/(\.\d*?[1-9])0+$/, '$1').replace(/\.0+$/, '.0').replace(/^0(?=\.)/, '');
     const srcR = c ? `${c.source?.manufacturer || curTool()?.brand || ''} ${c.source?.page ? 'p. ' + String(c.source.page).replace(/^p\.?\s*/, '') : ''}`.trim()
       : `${gq?.brand || ''} ${gq?.page ? 'p. ' + String(gq.page).replace(/^p\.?\s*/, '') : ''}`.trim();
     if (RS.state === 'capped') return `Your WOC ${pct(RS.aeUser)} is below the printed WOC ${pct(RS.aePrinted)}. Chip load capped at ${c && mine('fpt') ? 'your chip load' : 'the printed'} ${f(fz)} ${UL()}/t; not raised above it.${srcR ? ' Source: ' + srcR + '.' : ''}`;
-    return `DERIVED: ${c && mine('fpt') ? 'your chip load' : 'printed'} ${f(fz)} at ${pct(RS.aePrinted)} WOC rescaled to your WOC ${pct(RS.aeUser)} = ${f(fz * RS.factor)} ${UL()}/t.${srcR ? ' Source: ' + srcR + '.' : ''}`;
+    return `DERIVED: ${c && mine('fpt') ? 'your chip load' : 'printed'} ${f(fz)} at ${pct(RS.aePrinted)} WOC rescaled to ${ENG.ae === 'yours' ? 'your WOC' : 'the default WOC'} ${pct(RS.aeUser)} = ${f(fz * RS.factor)} ${UL()}/t.${srcR ? ' Source: ' + srcR + '.' : ''}`;
   };
   const LV = curLive(); const BAR = []; const card = (k, val, b, cls = '', ov, rl) => `<div class="card ${cls}"${ov ? ` data-ov="${ov}"` : ''}><div class="k">${k}${ov ? ' <span class="tap">✎ tap to change</span>' : ''}</div><div class="v">${val}</div><div class="b">${b}</div>${ov && (cls === 'mine' || cls === 'adj') ? '<button class="sm rst" data-reset="' + ov + '">' + (rl ?? 'Reset to manufacturer') + '</button>' : ''}</div>`;
   const boreFz = mode === 'bore' && c?.feed?.kind === 'fz', fk = (mode === 'mill' ? 'Chip load' : mode === 'tap' ? 'Pitch' : TH() ? 'Feed = pitch' : 'Feed') + ` (${UL()}/${mode === 'mill' || boreFz ? 'tooth' : 'rev'})`, SPL = metric ? 'm/min' : 'SFM', FPL = metric ? 'Feed mm/min' : 'Feed IPM';
@@ -632,7 +632,7 @@ function run() { MILLRUN = null; tapBox(); updateFindLink(); favMark();
   srcC += v('fpt') ? card(fk, uFeed(v('fpt')), fB + (mode !== 'tap' && !TH() && FD?.est ? (ovc('fpt').state === 'out' ? ` · ESTIMATE was ${uFeed(FD.def)}` : '') : mode !== 'tap' && !TH() && ovc('fpt').state !== 'mfr' && FD ? ` · manufacturer ${fmt(FD, 4)}` : ''), (mode !== 'tap' && !TH() ? ovCls(ovc('fpt')) : '') + (fSt === 'r3' ? ' wide' : ''), FD && mode !== 'tap' && !TH() ? 'fpt' : '', FD?.est ? 'Reset to estimate' : null) : (TH() && !threadPitchIn(+$('tpi').value, $('pitchU').value) ? card(fk, 'Enter TPI', 'Feed per rev = thread pitch; type the TPI (or pitch) above', 'none') : card(fk, '—', half || (mode !== 'tap' ? noEst || 'no feed printed for this selection' : ''), 'none'));
   let o = null, extra = '';
   if (v('sfm') && v('fpt') && v('d')) {
-    if (mode === 'mill') { const aeIn = frac.ae * v('d'), thinIn = !!(c ? thinIncluded(c) && hemRow(c, t) : gq?.hem && gq.thinIn), skipThin = thinIn || !!(c && radialCovers(c, aeIn, v('d')) && passOf(c) === 'Finish');
+    if (mode === 'mill') { const aeIn = frac.ae * v('d'), thinIn = !!(c ? thinIncluded(c) && hemRow(c, t) : gq?.hem && gq.thinIn), skipThin = aePrinted > 0 || thinIn || !!(c && radialCovers(c, aeIn, v('d')) && passOf(c) === 'Finish');
       o = compute({ sfm: v('sfm'), d: v('d'), fpt: v('fpt'), z: v('z'), ae: aeIn, ap: frac.ap * v('d'), stickout: v('so'), maxRpm: v('maxRpm'), maxHp: v('maxHp'), iso: c?.iso || matSel()?.iso, thin: !skipThin, rpmD: BALL() ? ballEffDia(v('d'), frac.ap * v('d')) : 0, rescale: RS });
       o.skipThin = skipThin; o.thinIn = thinIn;
       if (RS) { const n = rsNote(v('fpt')); if (n) w = `<div class="out" id="wocRescale"><b class="${RS.state === 'capped' ? 'amb' : ''}">${esc(n)}</b></div>` + w; }
@@ -655,8 +655,9 @@ function run() { MILLRUN = null; tapBox(); updateFindLink(); favMark();
     const fzP = mode !== 'mill' ? [] : RS ? [
         ...(Math.abs(RS.factor - 1) > 1e-9 ? [`DERIVED WOC rescale -${(100 * (1 - RS.factor)).toFixed(0)}%`] : []),
         ...(Math.abs(stickoutFactor(v('so'), v('d')) - 1) > 1e-9 ? usedFzParts(frac.ae * v('d'), v('d'), v('so')).filter(s => s.startsWith('stickout')) : [])]
-      : !o.skipThin ? usedFzParts(frac.ae * v('d'), v('d'), v('so')) : [], soN = mode === 'mill' ? `${calc ? ' · ' : ''}<b>Using ${uFeed(o.fpt)} ${UL()}/t</b>${fzP.length ? ` (${fzP.map(s => `<span class="${s.startsWith('thinning') ? (o.thin?.capped ? 'warn' : 'mut') : s.startsWith('stickout') ? 'warn' : ''}">${s}</span>`).join(', ')}) · DERIVED (app's rule, not manufacturer)` : ' (catalog chip load, no adjustments)'}` : '';
+      : !o.skipThin ? usedFzParts(frac.ae * v('d'), v('d'), v('so')) : aePrinted > 0 ? usedFzParts(frac.ae * v('d'), v('d'), v('so')).filter(s => s.startsWith('stickout')) : [], soN = mode === 'mill' ? `${calc ? ' · ' : ''}<b>Using ${uFeed(o.fpt)} ${UL()}/t</b>${fzP.length ? ` (${fzP.map(s => `<span class="${s.startsWith('thinning') ? (o.thin?.capped ? 'warn' : 'mut') : s.startsWith('stickout') ? 'warn' : ''}">${s}</span>`).join(', ')}) · DERIVED (app's rule, not manufacturer)` : ' (catalog chip load, no adjustments)'}` : '';
     if (mode === 'mill' && RS && RS.state !== 'same') { /* the WOC rescale note at the top replaces the usual thinning note */ }
+    else if (mode === 'mill' && aePrinted > 0) w += '<div class="mut" id="printedWoc" style="margin-top:10px">' + esc(printedWocNote(c ? hemRow(c, curTool()) : !!gq?.hem)) + '</div>' + (o.thinIn ? '<div class="mut" style="margin-top:10px">' + esc(thinIncludedNote(c ? t?.brand : gq?.brand)) + '</div>' : '');
     else if (mode === 'mill' && o.thinIn) w += `<div class="mut" style="margin-top:10px">${esc(thinIncludedNote(c ? t?.brand : gq?.brand))}</div>`;
     else if (mode === 'mill' && o.thin && o.thin.factor > 1 + 1e-6) { const note = thinNote({ brand: t?.brand || SP?.est?.brand || 'the maker', ae: frac.ae * v('d'), d: v('d'), fpt: v('fpt'), th: o.thin }); w += o.thin.capped ? `<div class="out"><span class="warn">${esc(note)}</span></div>` : `<div class="mut" style="margin-top:10px">${esc(note)}</div>`; }
     const boreRpmB = mode === 'bore' ? `DERIVED from SFM at the bore diameter (the hole being cut) ${uLen(v('d'))}` : '';

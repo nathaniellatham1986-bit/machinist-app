@@ -1498,7 +1498,7 @@ console.log('estimate tests ok');
   assert.equal(Math.round(q6061Unc.rpm), 40747);
   assert.equal(+q6061Unc.ipm.toFixed(1), 2017.0); // matches YG-1 p.1 printed 2015 IPM (no double thinning)
 
-  // Coated 6061 HEM picks Helical HVAL-5 p.1 (10% printed WOC, no printed numeric DOC, thinning applied)
+  // Coated 6061 HEM picks Helical HVAL-5 p.1 (10% printed WOC, no printed numeric DOC, bare printed chip load)
   const q6061Coat = hemQuote({ baseline: base, mode: 'mill', kind: 'End mill', sub: 'carbide', coat: 'altin', d: 0.5, z: 4, iso: 'N', mat: M('al6061') });
   assert.equal(q6061Coat.hem, true);
   assert.equal(q6061Coat.brand, 'Helical Solutions');
@@ -1507,7 +1507,7 @@ console.log('estimate tests ok');
   assert.equal(q6061Coat.hemAp, null);
   assert.equal(q6061Coat.thinIn, false);
   assert.equal(Math.round(q6061Coat.rpm), 16044);
-  assert.equal(+q6061Coat.ipm.toFixed(1), 631.1);
+  assert.equal(+q6061Coat.ipm.toFixed(1), 378.6);
 
   // 4140 annealed & 304 HEM pick Garr Tool TMS / TMR p.304 (2% WOC printed, chip thinning already applied)
   const q4140 = hemQuote({ baseline: base, mode: 'mill', kind: 'End mill', sub: 'carbide', coat: 'altin', d: 0.5, z: 4, iso: 'P', mat: M('4140-ann') });
@@ -1646,12 +1646,77 @@ console.log('estimate tests ok');
   close(s1.ipm, s0.ipm, 'no printed engagement');
   close(s1.ipm / (s1.rpm * 4), s1.fpt * th(0.25), 'old thinning kept');
   const d2 = { baseline: base, mode: 'mill', kind: 'End mill', sub: 'carbide', coat: 'altin', d: 0.5, z: 4, iso: 'H', mat: M('d2-hard'), ae: 0.125, ap: 1 };
-  // Default WOC (not user-entered) is unchanged
-  close(hemQuote({ ...garr, ae: 0.125, ap: 1 }).ipm, g0.ipm, 'default behavior preserved when WOC is not user-entered');
+  // A default WOC wider than the printed WOC is rescaled too
+  close(hemQuote({ ...garr, ae: 0.125, ap: 1 }).ipm, g25.ipm, 'wider default WOC is rescaled');
 
   const app = fs.readFileSync('app.js', 'utf8');
-  assert.match(app, /const rs0 = aePrinted > 0 && ENG\.ae === 'yours' \? wocRescale/);
+  assert.match(app, /const rs0 = aePrinted > 0 \? wocRescale/);
   assert.match(app, /DERIVED: /);
   assert.match(app, /const kt = curTool\(\), kf = \+\(kt\.flutes/);
   console.log('WOC rescale tests pass'); }
 
+{ // ME, Dec 29 2026: a chip load printed with its own WOC gets no extra thinning.
+  const { hemQuote, genericQuote, hemRow, printedAe, printedWocNote } = await import('./fallback.js');
+  const { compute, wocRescale } = await import('./calc.js');
+  const base = JSON.parse(fs.readFileSync('data/_baseline.json', 'utf8'));
+  const mats = JSON.parse(fs.readFileSync('data/materials.json', 'utf8')).materials;
+  const mat = mats.find(m => m.id === 'al6061');
+  const close = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, msg + ': ' + a + ' vs ' + b);
+  const th = x => x >= 0.5 ? 1 : 1 / Math.sqrt(1 - (1 - 2 * x) ** 2);
+
+  const h = { baseline: base, mode: 'mill', kind: 'End mill', sub: 'carbide', coat: 'altin', d: 0.75, z: 3, iso: 'N', mat };
+  const def = hemQuote(h);
+  assert.equal(def.series, 'HVAL-5'); assert.equal(def.aePrinted, 0.1);
+  assert.equal(Math.round(def.rpm), 10696);
+  close(def.fpt, 0.0084, 'Helical printed chip load');
+  assert.equal(+def.ipm.toFixed(1), 269.5);
+  for (const [x, factor] of [[0.05, 1], [0.10, 1], [0.25, th(0.25) / th(0.10)]]) {
+    const q = hemQuote({ ...h, ae: x * 0.75, ap: 1.5, userWoc: true });
+    close(q.ipm, q.rpm * 3 * 0.0084 * factor, 'Helical at WOC ' + x);
+  }
+  const wide = hemQuote({ ...h, ae: 0.25 * 0.75, ap: 1.5 });
+  close(wide.ipm, wide.rpm * 3 * 0.0084 * th(0.25) / th(0.1), 'wider default WOC');
+
+  // Every Helical HEM/HSM baseline cell and every other printed-engagement cell uses its printed chip load at that engagement.
+  let n = 0; const helical = new Set();
+  for (const c of base.cells.filter(c => c.mode === 'mill' && c.feedKind === 'fz' && c.aePrinted > 0 && c.feed > 0)) {
+    const single = { ...base, cells: [c] };
+    const d = c.at || c.dia;
+    const m = c.mat ? mats.find(x => x.id === c.mat) ?? null : null;
+    const q = genericQuote({ baseline: single, mode: 'mill', kind: c.kind, sub: c.sub === 'unspecified' ? 'carbide' : c.sub, coat: c.coat, d, z: 4, iso: c.iso, mat: m, ae: c.aePrinted * d, ap: d, userWoc: true });
+    if (!q || !(q.rpm > 0) || !(q.ipm > 0)) continue;
+    close(q.ipm, q.rpm * 4 * q.fpt, c.brand + ' ' + c.series + ' at its printed WOC');
+    n++;
+    if (c.brand === 'Helical Solutions') helical.add(c.series);
+  }
+  assert.ok(n > 100, 'checked printed-engagement cells: ' + n);
+  assert.ok(helical.has('HVAL-5'));
+
+  const idx = JSON.parse(fs.readFileSync('data/index.json', 'utf8'));
+  const seen = new Set();
+  for (const f of idx.files) {
+    if (!/helical-solutions-(hval|hvti)/.test(f.file) && f.brand !== 'Helical Solutions') continue;
+    for (const t of JSON.parse(fs.readFileSync('data/' + f.file, 'utf8')).tools) for (const c of t.conditions || []) {
+      if (!hemRow(c, t) || !printedAe(c, t)) continue;
+      assert.equal(printedAe(c, t), 0.1); seen.add(t.series);
+      const o = compute({ sfm: 300, d: 0.5, fpt: 0.0059, z: +(t.flutes || t.specs?.flutes) || 4, ae: 0.05, ap: 1, stickout: 0, thin: false, rescale: wocRescale(0.25, printedAe(c, t)) });
+      close(o.fpt, 0.0059 * th(0.25) / th(0.1), t.series + ' wider WOC');
+    }
+  }
+  for (const s of ['HVAL-5', 'HVAL-C-5', 'HVTI-6', 'HVTIC-C-6']) assert.ok(seen.has(s), s + ' has a printed HEM WOC');
+
+  // Absolute printed radial width divided by the diameter printed for that row.
+  close(printedAe({ ae: { value: 0.6, unit: 'mm' }, feed: { unit: 'mm', byDiameter: { 3: 0.012 } } }, {}), 0.2, 'FRAISA absolute ae');
+  close(printedAe({ ae: { value: 0.8, unit: 'mm' }, feed: { unit: 'mm' } }, { diameters_mm: [2] }), 0.4, 'Union Tool absolute ae');
+  assert.equal(printedAe({ ae: { max: 0.4, unit: 'mm' }, feed: { unit: 'mm' } }, {}), null, 'no printed diameter: no assumed ratio');
+
+  // No printed engagement: unchanged thinning.
+  const plain = compute({ sfm: 500, d: 0.5, fpt: 0.003, z: 4, ae: 0.05, ap: 1, stickout: 0 });
+  close(plain.fpt, 0.003 * th(0.1), 'no printed WOC keeps thinning');
+
+  assert.equal(printedWocNote(true), "Maker's HEM chip load is printed for its own WOC; no extra thinning");
+  const app = fs.readFileSync('app.js', 'utf8');
+  assert.match(app, /skipThin = aePrinted > 0 \|\| thinIn/);
+  assert.match(app, /id="printedWoc"/);
+  console.log('Printed WOC, no extra thinning tests pass', n);
+}
