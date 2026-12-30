@@ -1,6 +1,6 @@
 // Feed fallback ladder and the step-5 baseline. Pure. Baseline cells are published catalog numbers
 // (lowest low end in the cell, feed from that same row). Nothing here is averaged or invented.
-import { pick, lowEnd, hrcToHb, secoSmg, SECO_SMG, matchMat, matBad, matPref, carbonBand, rowBits, hardnessBand, turnOpOf, turnOpsOf, cutOf, passOf, kindOf, isBallNose, brandName, compute, drill, turn } from './calc.js';
+import { wocRescale, pick, lowEnd, hrcToHb, secoSmg, SECO_SMG, matchMat, matBad, matPref, carbonBand, rowBits, hardnessBand, turnOpOf, turnOpsOf, cutOf, passOf, kindOf, isBallNose, brandName, compute, drill, turn } from './calc.js';
 
 export const SLOT_FACTOR = 0.75; // shop rule from the engineer, not a manufacturer number
 export const DIA_BANDS = [0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 1, 1.5, 2, 3];
@@ -388,6 +388,7 @@ export function noteBaseline(t) {
       const fl = +(t.flutes || t.specs?.flutes) || 0; if (fl > 0) extra.hemFl = fl; // printed flute count of the HEM tool, to say when a generic card's flute count differs
       if (/AT 2% RADIAL ENGAGEMENT/i.test(`${c.source?.notes ?? ''}`) && ae === 0.02) extra.hemAeOnly = 1; // Garr TMS/TMR p.304: chip load printed at 2% radial engagement only
     }
+    if (t.mode === 'mill') { const pAe = printedAe(c, t); if (pAe > 0) extra.aePrinted = pAe; }
     if (t.mode === 'turn') extra.op = SUPERHARD.test(`${t.series ?? ''} ${t.type ?? ''} ${t.grade ?? ''} ${c.grade ?? ''} ${c.label ?? ''}`) ? 'Superhard' : turnOpOf(t, c);
     // Blade / insert width printed on parting and grooving rows (Seco "ap = insert width", Tungaloy insert CW). Used to keep Swiss small-part rows off generic parting cards (ME, Dec 8).
     const bw = t.mode === 'turn' && /^(Part|Groove)$/.test(extra.op) ? bladeWidth(t, c) : null;
@@ -536,7 +537,7 @@ const inchMm = x => `${x.toFixed(3)} in (${(x * 25.4).toFixed(1)} mm)`;
 const INCH_SIZES = [[0.0625, '1/16"'], [0.125, '1/8"'], [0.1875, '3/16"'], [0.25, '1/4"'], [0.3125, '5/16"'], [0.375, '3/8"'], [0.4375, '7/16"'], [0.5, '1/2"'], [0.625, '5/8"'], [0.75, '3/4"'], [1, '1"'], [1.25, '1-1/4"'], [1.5, '1-1/2"'], [2, '2"']];
 const inchSize = x => { const hit = INCH_SIZES.find(([v]) => Math.abs(v - x) < 0.02); if (hit) return hit[1]; const mm = x * 25.4, r = Math.round(mm); return Math.abs(mm - r) < 0.15 ? `${r} mm` : `${+x.toFixed(3)}"`; };
 // Generic / unknown tool: step-5 baseline only. "Not sure" is HSS. Coating unknown uses TiN, else uncoated.
-export function genericQuote({ baseline, mode, kind, sub = 'hss', coat = 'uncoated', unsure = false, d, z = 4, iso, mat = null, ae, ap, pitch, maxRpm = 0, maxHp = 0, op = null }) {
+export function genericQuote({ baseline, mode, kind, sub = 'hss', coat = 'uncoated', unsure = false, d, z = 4, iso, mat = null, ae, ap, pitch, maxRpm = 0, maxHp = 0, op = null, userWoc = false }) {
   iso = mat?.iso || iso;
   let useSub = mode === 'turn' ? 'carbide' : mode === 'tap' ? 'hss' : unsure ? 'hss' : (sub || 'hss'), warn = '', caution = '';
   if ((mode === 'mill' || mode === 'drill') && HARD(mat) && (useSub === 'hss' || useSub === 'cobalt')) { warn = 'No maker prints HSS above ~40 HRC — use carbide. Numbers shown are for a carbide tool.'; useSub = 'carbide'; }
@@ -660,12 +661,14 @@ export function genericQuote({ baseline, mode, kind, sub = 'hss', coat = 'uncoat
   const runAe = ae != null ? ae : (mode === 'mill' ? (kind === 'HEM' ? (c.hemAe ?? 0.10) : 0.25) * d : d);
   const runAp = ap != null ? ap : (kind === 'HEM' ? (c.hemAp ?? 2) * d : d);
   let rpm = 0, ipm = 0, thin = null;
-  if (mode === 'mill') { const o = compute({ sfm, d, fpt, z: z || 1, ae: runAe, ap: runAp, stickout: 0, maxRpm, maxHp, iso, thin: !(kind === 'HEM' && c.thinIn) }); rpm = o.rpm; ipm = o.ipm; thin = o.thin; }
+  if (mode === 'mill') { const rs0 = userWoc && ae != null && c.feedKind === 'fz' ? wocRescale(ae / d, c.aePrinted) : null, rescale = rs0 && rs0.state !== 'same' ? rs0 : null;
+    const o = compute({ sfm, d, fpt, z: z || 1, ae: runAe, ap: runAp, stickout: 0, maxRpm, maxHp, iso, thin: !(kind === 'HEM' && c.thinIn), rescale }); rpm = o.rpm; ipm = o.ipm; thin = o.thin; }
   else if (mode === 'turn') { const o = turn({ sfm, d, ipr: fpt, ap: ap != null ? ap : 0.04, maxRpm }); rpm = o.rpm; ipm = o.ipm; }
   else { const o = drill({ sfm, d, ipr: fpt ?? 0, maxRpm }); rpm = o.rpm; ipm = o.ipm; }
   return {
     step: 5, estimate: true, sfm, fpt, feedKind, rpm, ipm, thin, text, warn, caution, note, hardNote, capped: !!capNote, sfmAdj, smallNote, shopHalf, group: hit.group, coatUsed: useCoat, coatNote, unsure,
     url: c.url, page: c.page, brand: c.brand, series: c.series, catalog: c.catalog, derived: [],
+    ...(mode === 'mill' && c.aePrinted > 0 && c.feedKind === 'fz' ? { aePrinted: c.aePrinted } : {}),
     ...(kind === 'HEM' ? { hemAe: c.hemAe ?? null, hemAp: c.hemAp ?? null, thinIn: !!c.thinIn, hemFl: c.hemFl ?? null, hemAeOnly: !!c.hemAeOnly } : {}),
   };
 }
@@ -706,6 +709,12 @@ export const thinIncluded = c => /chip thinning (already applied|adjustments inc
 export const thinIncludedNote = brand => `${brand || 'The maker'} prints that its listed feed rates already include the chip-thinning adjustment, so no radial chip thinning is added.`;
 // Helical HEM sheet DOC table (verbatim in the row notes): "HEM (High Efficiency Milling) | Up to Max LOC | Up to 10% Diameter".
 // The printed radial limit is stored as the WOC; ADOC "Up to Max LOC" is not a number, so no DOC is stored.
+// Radial engagement the row itself prints (fraction of D). Helical's HEM limit applies only to its HEM rows; its Rgh and Fin rows copy the same DOC table into their notes.
+export function printedAe(c, t) {
+  if (!c) return null;
+  const ae = c.woc ?? c.aex ?? (hemRow(c, t) ? hemRadialLimit(c) : null);
+  return +ae > 0 ? +ae : null;
+}
 export function hemRadialLimit(c) {
   const m = String(c?.source?.notes ?? '').match(/HEM \(High Efficiency Milling\) \| Up to Max LOC \| Up to (\d+)% Diameter/);
   return m ? +m[1] / 100 : null;

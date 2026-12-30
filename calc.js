@@ -22,8 +22,18 @@ export const torqueNeedNm = (hp, rpm) => (hp > 0 && rpm > 0 ? 9549 * hp * 0.7457
 // DERIVED power estimate: MRR x handbook-style unit power per ISO group (not manufacturer data).
 export const UNIT_HP = { P: 1.0, M: 1.2, K: 0.6, N: 0.3, S: 1.8, H: 1.6 };
 const cap = (r, max) => (max && r > max ? [max, true] : [r, false]);
-export function compute({ sfm, d, fpt, z, ae, ap, stickout, maxRpm, maxHp, iso, thinCap = THIN_CAP, thin = true, rpmD = 0 }) {
-  const th = thin ? appliedThin(ae, d, thinCap) : { factor: 1, raw: appliedThin(ae, d, thinCap).raw, capped: false, cap: thinCap > 0 ? thinCap : null };
+// A maker printed its chip load at a stated radial engagement (fractions of D). At a wider WOC, rescale to keep the same chip thickness:
+// fz_user = fz_printed x thin(ae_user) / thin(ae_printed). Below the printed WOC, keep the printed chip load (never raise it). DERIVED.
+export function wocRescale(aeUser, aePrinted) {
+  if (!(aePrinted > 0) || !(aeUser > 0)) return null;
+  if (Math.abs(aeUser - aePrinted) <= 1e-4) return { state: 'same', factor: 1, aeUser, aePrinted };
+  if (aeUser < aePrinted) return { state: 'capped', factor: 1, aeUser, aePrinted };
+  const f = thinFactor(aeUser, 1) / thinFactor(aePrinted, 1);
+  return { state: 'rescaled', factor: Math.min(1, f), aeUser, aePrinted };
+}
+export function compute({ sfm, d, fpt, z, ae, ap, stickout, maxRpm, maxHp, iso, thinCap = THIN_CAP, thin = true, rpmD = 0, rescale = null }) {
+  const th = rescale ? { factor: rescale.factor, raw: rescale.factor, capped: false, cap: null, rescale: rescale.state }
+    : thin ? appliedThin(ae, d, thinCap) : { factor: 1, raw: appliedThin(ae, d, thinCap).raw, capped: false, cap: thinCap > 0 ? thinCap : null };
   const f = fpt * th.factor * stickoutFactor(stickout, d);
   const [r, capped] = cap(rpm(sfm, rpmD > 0 ? rpmD : d), maxRpm); // rpmD: ball-nose effective diameter (Deff)
   let feed = ipm(r, f, z);
