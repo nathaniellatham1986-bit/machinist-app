@@ -655,9 +655,10 @@ export function genericQuote({ baseline, mode, kind, sub = 'hss', coat = 'uncoat
   if (sfmAdj) text += ` DERIVED speed: ${sfmAdj}.`;
   if (colNote) text += ` Drill ${colNote}.`;
   else if ((mode === 'mill' || mode === 'drill') && at > 0 && inchSize(at) !== inchSize(d) && Math.abs(at - d) > 0.01) text += ` Nearest printed size ${inchSize(at)}.`;
-  const runAe = ae != null ? ae : (mode === 'mill' ? 0.25 * d : d);
+  const runAe = ae != null ? ae : (mode === 'mill' ? (kind === 'HEM' ? (c.hemAe ?? 0.10) : 0.25) * d : d);
+  const runAp = ap != null ? ap : (kind === 'HEM' ? (c.hemAp ?? 2) * d : d);
   let rpm = 0, ipm = 0, thin = null;
-  if (mode === 'mill') { const o = compute({ sfm, d, fpt, z: z || 1, ae: runAe, ap: ap != null ? ap : d, stickout: 0, maxRpm, maxHp, iso }); rpm = o.rpm; ipm = o.ipm; thin = o.thin; }
+  if (mode === 'mill') { const o = compute({ sfm, d, fpt, z: z || 1, ae: runAe, ap: runAp, stickout: 0, maxRpm, maxHp, iso, thin: !(kind === 'HEM' && c.thinIn) }); rpm = o.rpm; ipm = o.ipm; thin = o.thin; }
   else if (mode === 'turn') { const o = turn({ sfm, d, ipr: fpt, ap: ap != null ? ap : 0.04, maxRpm }); rpm = o.rpm; ipm = o.ipm; }
   else { const o = drill({ sfm, d, ipr: fpt ?? 0, maxRpm }); rpm = o.rpm; ipm = o.ipm; }
   return {

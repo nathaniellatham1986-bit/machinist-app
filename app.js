@@ -308,7 +308,7 @@ async function fillCond() {
     if (slot && ENG.ae !== 'yours') { frac.ae = 1; ENG.ae = 'default'; if (typeof showEng === 'function') showEng(); } }
   if (t?.flutes) $('z').value = t.flutes;
   const dNow = inV('d');
-  const rowHere = t && (t.conditions || []).some(c => isoOk(c) && c.sfm && (mode === 'tap' || c.feed) && (CUTFALL || mode !== 'mill' || !$('cut').value || cutOf(c) === $('cut').value) && (mode === 'tap' || !dNow || feedAt(c.feed, dNow) || c.feed?.range || c.fzPerD));
+  const rowHere = t && (t.conditions || []).some(c => isoOk(c) && c.sfm && (mode === 'tap' || c.feed) && (CUTFALL || cutHit(c)) && (mode === 'tap' || !dNow || feedAt(c.feed, dNow) || c.feed?.range || c.fzPerD));
   if (t && !ixTool() && !rowHere) await ensureFallback(t);
   fillIx(); fill(); recent();
 }
@@ -351,7 +351,7 @@ function prefillEng(t, c, d) { const k = `${$('tool').value}|${$('cond').value}|
     if (m.ap != null) { frac.ap = m.ap; ENG.ap = 'mfg'; } else if (ENG.ap === 'mfg') { frac.ap = 1; ENG.ap = 'default'; } showEng(); }
   if (mode === 'turn') { if (m.apIn != null) { setIn('apT', m.apIn); ENG.ap = 'mfg'; } else if (ENG.ap === 'mfg') { setIn('apT', 0.04); ENG.ap = 'default'; } }
   if (mode === 'turn') engTags(); }
-const TAG = { mfg: ' · MANUFACTURER value', yours: ' · YOUR VALUE, NOT MANUFACTURER', default: ' · default (no manufacturer value)' };
+const TAG = { mfg: ' · MANUFACTURER value', yours: ' · YOUR VALUE, NOT MANUFACTURER', default: ' · default (no manufacturer value)', hemdef: ' · DERIVED shop default (no manufacturer value)' };
 // Published DOC/WOC spec only (no slot geometry, no app defaults): ae as fraction of D, ap as ×D (mill) or in (turn).
 let ESPEC = {}; const esc = t => String(t).replace(/[&<>"]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[m]);
 function engSpec(c, d) { const s = {}; if (!c) return s; const u = c.ap ? toIn(1, c.ap.unit) : 1;
@@ -392,15 +392,21 @@ function fillGeneric() { GENQ = null;
   if (q?.noBaseline) { $('src').innerHTML = ''; $('cards').innerHTML = `<div class="out"><span class="warn" style="font-size:20px">${q.partWarn}</span></div>`; $('bar').innerHTML = `<small>${$('top').value}: no feed</small>`; return; }
   if (!q) { $('src').innerHTML = ''; $('cards').innerHTML = '<div class="out"><span class="warn">No baseline is loaded for this selection.</span></div>'; $('bar').innerHTML = '<small>Generic / Unknown</small>'; return; }
   const rowTxt = q.text?.match(/row “([^”]*)”/)?.[1] || '', cutNow = mode === 'mill' ? $('cut').value : '';
-  // Cut = HEM: printed engagement of the HEM row fills WOC/DOC unless you typed one.
+  // Cut = HEM: printed engagement of the HEM row fills WOC/DOC; any missing engagement uses DERIVED shop default (10% WOC, 2xD DOC) unless you typed one (ME, Dec 29).
   if (hemGen && q.hem) {
-    if (q.hemAe > 0 && ENG.ae !== 'yours') { frac.ae = q.hemAe; ENG.ae = 'mfg'; }
-    if (q.hemAp > 0 && ENG.ap !== 'yours') { frac.ap = q.hemAp; ENG.ap = 'mfg'; }
+    if (ENG.ae !== 'yours') { if (q.hemAe > 0) { frac.ae = q.hemAe; ENG.ae = 'mfg'; } else { frac.ae = 0.10; ENG.ae = 'hemdef'; } }
+    if (ENG.ap !== 'yours') { if (q.hemAp > 0) { frac.ap = q.hemAp; ENG.ap = 'mfg'; } else { frac.ap = 2; ENG.ap = 'hemdef'; } }
     showEng();
-  } else if (ENG.hemSet) { if (ENG.ae === 'mfg') { frac.ae = 0.25; ENG.ae = 'default'; } if (ENG.ap === 'mfg') { frac.ap = 1; ENG.ap = 'default'; } showEng(); }
-  if (hemGen && !q.hem) { if (ENG.ae !== 'yours' && ENG.ae !== 'mfg') { frac.ae = 0.10; ENG.ae = 'hemdef'; } if (ENG.ap !== 'yours' && ENG.ap !== 'mfg') { frac.ap = 2; ENG.ap = 'hemdef'; } showEng(); }
-  else if (ENG.ae === 'hemdef' || ENG.ap === 'hemdef') { if (ENG.ae === 'hemdef') { frac.ae = $('cut').value === 'Slot' ? 1 : 0.25; ENG.ae = 'default'; } if (ENG.ap === 'hemdef') { frac.ap = 1; ENG.ap = 'default'; } showEng(); }
-  ENG.hemSet = !!(hemGen && q.hem && ((q.hemAe > 0 && ENG.ae === 'mfg') || (q.hemAp > 0 && ENG.ap === 'mfg')));
+  } else if (hemGen) {
+    if (ENG.ae !== 'yours') { frac.ae = 0.10; ENG.ae = 'hemdef'; }
+    if (ENG.ap !== 'yours') { frac.ap = 2; ENG.ap = 'hemdef'; }
+    showEng();
+  } else if (ENG.hemSet || ENG.ae === 'hemdef' || ENG.ap === 'hemdef') {
+    if (ENG.ae === 'hemdef' || (ENG.hemSet && ENG.ae === 'mfg')) { frac.ae = $('cut').value === 'Slot' ? 1 : 0.25; ENG.ae = 'default'; }
+    if (ENG.ap === 'hemdef' || (ENG.hemSet && ENG.ap === 'mfg')) { frac.ap = 1; ENG.ap = 'default'; }
+    showEng();
+  }
+  ENG.hemSet = !!(hemGen && q.hem && (ENG.ae === 'mfg' || ENG.ap === 'mfg'));
   if ((cutNow === 'Side' || cutNow === 'HEM') && /\bslot/i.test(rowTxt)) q.caution = (q.caution ? q.caution + ' ' : '') + `The row used is printed for slotting (“${rowTxt}”); no ${cutNow} row printed for this pick.`;
   // HSM / Rough rows only when the cut matches (ME shop test, Dec 8: generic ball-nose D2 hardened took Kyocera 56B's HSM row, 800 SFM). Otherwise flag amber.
   const hrTag = rowCutTag(rowTxt);
@@ -518,13 +524,18 @@ function tapBox() { const e = $('tdBox'); if (!e) return; e.hidden = mode !== 't
   const k = tapDrillInfo(curTool()?.conditions[$('cond').value]);
   e.innerHTML = `<span class="tdl">Drill</span><b class="tdv">${esc(String(k.val))}</b>${k.sub ? `<span class="tdm">${k.sub}</span>` : ''}<small class="tds${k.src === 'warn' ? ' warn' : ''}">${k.src === 'warn' ? 'Form tap: no mfr drill — not the 75% cutting drill' : k.src}</small>`; }
 function run() { tapBox(); updateFindLink(); favMark();
-  // Known tool, Cut = HEM, and the chosen row is not a printed HEM/HSM row: DERIVED shop defaults WOC 10% D, DOC 2xD (ME, Dec 29) unless the maker printed an engagement or you typed one.
-  if (mode === 'mill' && !isGen() && $('tool').value) { const cK = curTool()?.conditions?.[$('cond').value]; const wantDef = $('cut').value === 'HEM' && !(cK && hemRow(cK, curTool()));
+  // Known tool, Cut = HEM: printed engagement on a printed HEM/HSM row prefills WOC/DOC; any missing engagement (or a non-HEM row used for HEM) defaults to DERIVED shop default 10% WOC, 2xD DOC (ME, Dec 29) unless you typed one.
+  if (mode === 'mill' && !isGen() && $('tool').value) { const cK = curTool()?.conditions?.[$('cond').value], isHemRow = !!(cK && hemRow(cK, curTool())), m = mfgEng(cK, inV('d'));
     let ch = false;
-    if (wantDef) { if (ENG.ae !== 'yours' && ENG.ae !== 'hemdef') { frac.ae = 0.10; ENG.ae = 'hemdef'; ch = true; } if (ENG.ap !== 'yours' && ENG.ap !== 'hemdef') { frac.ap = 2; ENG.ap = 'hemdef'; ch = true; } }
-    else if ($('cut').value === 'HEM' && cK && hemRow(cK, curTool())) { const m = mfgEng(cK, inV('d')); if (m.ae != null && ENG.ae !== 'yours' && !(ENG.ae === 'mfg' && Math.abs(frac.ae - m.ae) < 1e-9)) { frac.ae = m.ae; ENG.ae = 'mfg'; ch = true; } if (m.ap != null && ENG.ap !== 'yours' && !(ENG.ap === 'mfg' && Math.abs(frac.ap - m.ap) < 1e-9)) { frac.ap = m.ap; ENG.ap = 'mfg'; ch = true; } }
-    else if ($('cut').value === 'HEM' && cK && (ENG.ae === 'hemdef' || ENG.ap === 'hemdef')) { const m = mfgEng(cK, inV('d')); if (ENG.ae === 'hemdef') { if (m.ae != null) { frac.ae = m.ae; ENG.ae = 'mfg'; } else { frac.ae = 0.25; ENG.ae = 'default'; } ch = true; } if (ENG.ap === 'hemdef') { if (m.ap != null) { frac.ap = m.ap; ENG.ap = 'mfg'; } else { frac.ap = 1; ENG.ap = 'default'; } ch = true; } }
-    else { if (ENG.ae === 'hemdef') { frac.ae = $('cut').value === 'Slot' ? 1 : 0.25; ENG.ae = 'default'; ch = true; } if (ENG.ap === 'hemdef') { frac.ap = 1; ENG.ap = 'default'; ch = true; } }
+    if ($('cut').value === 'HEM') {
+      if (isHemRow && m.ae != null) { if (ENG.ae !== 'yours' && !(ENG.ae === 'mfg' && Math.abs(frac.ae - m.ae) < 1e-9)) { frac.ae = m.ae; ENG.ae = 'mfg'; ch = true; } }
+      else if (ENG.ae !== 'yours' && ENG.ae !== 'hemdef') { frac.ae = 0.10; ENG.ae = 'hemdef'; ch = true; }
+      if (isHemRow && m.ap != null) { if (ENG.ap !== 'yours' && !(ENG.ap === 'mfg' && Math.abs(frac.ap - m.ap) < 1e-9)) { frac.ap = m.ap; ENG.ap = 'mfg'; ch = true; } }
+      else if (ENG.ap !== 'yours' && ENG.ap !== 'hemdef') { frac.ap = 2; ENG.ap = 'hemdef'; ch = true; }
+    } else {
+      if (ENG.ae === 'hemdef') { if (m.ae != null) { frac.ae = m.ae; ENG.ae = 'mfg'; } else { frac.ae = $('cut').value === 'Slot' ? 1 : 0.25; ENG.ae = 'default'; } ch = true; }
+      if (ENG.ap === 'hemdef') { if (m.ap != null) { frac.ap = m.ap; ENG.ap = 'mfg'; } else { frac.ap = 1; ENG.ap = 'default'; } ch = true; }
+    }
     if (ch) showEng(); }
   if (GP() && !(inV('d') > 0)) { $('src').innerHTML = ''; $('cards').innerHTML = `<div class="out"><span class="warn">Enter the real stock diameter first — RPM for ${$('top').value.toLowerCase()} comes from it.</span></div>`; $('bar').innerHTML = '<small>Enter stock Ø</small>'; return; }
   if (!curTool() && !isGen() && !(mode === 'mill' || mode === 'drill')) { const opt = $('tool').options[0]?.text ?? '', m = needMsg() ? needMsg() + ' to see speeds and feeds.' : (opt.includes('manufacturer data at Ø') ? 'Nothing printed at this diameter. Pick another size, or choose Generic / Unknown.' : /only, no (speed|feed) printed/.test(opt) ? opt.replace(/^Pick a tool — /, '') : `Pick a series, or choose Generic / Unknown.`);
@@ -577,9 +588,10 @@ function run() { tapBox(); updateFindLink(); favMark();
   const tl = toolLifeOf(c), sfmSt = ovc('sfm').state, sfmB = SP?.est && sfmSt === 'r3' ? (gq?.sfmAdj ? `<span class="r3w">ESTIMATE · DERIVED: ${esc(gq.sfmAdj)}</span>` : r3Tag) : SP?.est && sfmSt === 'est' ? estHtml(SP.est, 0, x => uSp(x) + (metric ? ' m/min' : ' SFM')) : sfmSt !== 'mfr' && v('sfm') ? ovHtml(ovc('sfm')) : SP ? `${src} · ${SP.basis}${SP.min != null ? ` · range ${fmt(SP, 0)}` : ''}${tl ? ` · <b>at ${tl} min tool life</b> (source)` : ''}` : '';
   const fSt = ovc('fpt').state, fB = mode === 'tap' || TH() ? (TH() && !v('fpt') ? 'enter TPI or pitch' : 'DERIVED from thread pitch (feed/rev = pitch = 1/TPI) — fixed by geometry, not missing data') : false ? '' : mode === 'tap' ? 'DERIVED from thread pitch (feed/rev = pitch) — fixed by geometry, not missing data' : FD?.est && fSt === 'r3' ? r3Tag : FD?.est && fSt === 'est' ? estHtml(FD.est, 4, x => uFeed(x) + ' ' + UL() + (mode === 'mill' ? '/t' : '/rev')) : fSt !== 'mfr' && v('fpt') ? ovHtml(ovc('fpt')) : FD ? `${fsrc} · ${FD.basis}${FD.min != null ? ` · range ${fmt(FD, 4)}` : ''}` : '';
   const usesR3 = !!(SP?.est?.rung === 3 || FD?.est?.rung === 3);
-  const PR = mode === 'mill' || mode === 'drill' || mode === 'bore' ? printedAt(c, v('d')) : null;
+  const PR = (mode === 'mill' && $('cut').value === 'HEM' && c && !hemRow(c, curTool())) ? null : (mode === 'mill' || mode === 'drill' || mode === 'bore' ? printedAt(c, v('d')) : null);
   let half = '';
   if (PR) { const r = printedRun(PR, { dIn: v('d'), z: v('z'), maxRpm: v('maxRpm') }), ps = `${src} · printed for Ø${PR.key} ${PR.unit}`;
+    if (mode === 'mill' && c && hemRow(c, curTool()) && thinIncluded(c)) w += `<div class="mut" style="margin-top:10px">${esc(thinIncludedNote(t?.brand))}</div>`;
     const capT = r.capped ? `<span class="warn">CAPPED: printed ${PR.rpm} RPM scaled to ${mineCaps() ? `your max (${MYRPM()})` : LV?.rpm ? 'live-tool max RPM (YOUR VALUE)' : 'machine max'}; feed scaled by the same ratio</span> · ` : '';
     if (r.capped) BAR.capped = true; BAR.push(['RPM', Math.round(r.rpm)], [metric ? 'mm/min' : 'IPM', r.ipm != null ? uIpm(r.ipm) : '—']); cards += (mode === 'mill' && LV && r.ipm != null && r.rpm > 0 ? card(metric ? 'Feed mm/rev' : 'Feed IPR', uFeed(r.ipm / r.rpm), 'DERIVED (printed table feed ÷ printed RPM) · for the lathe live-tool feed') : '') + card('RPM', Math.round(r.rpm), capT + 'MANUFACTURER PRINTED · ' + ps) + (r.ipm != null ? card(FPL, uIpm(r.ipm), capT + 'MANUFACTURER PRINTED table feed' + (PR.tableFeed.unit === 'mm/min' ? ` (${PR.tableFeed.value} mm/min)` : '') + ' · ' + ps) : card(FPL, '—', 'no table feed printed at this diameter', 'none'))
       + card(SPL, uSp(r.sfm), 'DERIVED from printed RPM × diameter') + (r.fz != null ? card(mode === 'drill' ? 'IPR' : 'Chip load', uFeed(mode === 'drill' ? r.ipm / r.rpm : r.fz), 'DERIVED from printed feed ÷ (RPM' + (mode === 'drill' ? ')' : ' × flutes)')) : ''); }
@@ -591,7 +603,7 @@ function run() { tapBox(); updateFindLink(); favMark();
   srcC += v('fpt') ? card(fk, uFeed(v('fpt')), fB + (mode !== 'tap' && !TH() && FD?.est ? (ovc('fpt').state === 'out' ? ` · ESTIMATE was ${uFeed(FD.def)}` : '') : mode !== 'tap' && !TH() && ovc('fpt').state !== 'mfr' && FD ? ` · manufacturer ${fmt(FD, 4)}` : ''), (mode !== 'tap' && !TH() ? ovCls(ovc('fpt')) : '') + (fSt === 'r3' ? ' wide' : ''), FD && mode !== 'tap' && !TH() ? 'fpt' : '', FD?.est ? 'Reset to estimate' : null) : (TH() && !threadPitchIn(+$('tpi').value, $('pitchU').value) ? card(fk, 'Enter TPI', 'Feed per rev = thread pitch; type the TPI (or pitch) above', 'none') : card(fk, '—', half || (mode !== 'tap' ? noEst || 'no feed printed for this selection' : ''), 'none'));
   let o = null, extra = '';
   if (v('sfm') && v('fpt') && v('d')) {
-    if (mode === 'mill') { const aeIn = frac.ae * v('d'), thinIn = $('cut').value === 'HEM' && !!(c ? thinIncluded(c) && hemRow(c, t) : gq?.hem && gq.thinIn), skipThin = thinIn || !!(c && radialCovers(c, aeIn, v('d')) && passOf(c) === 'Finish');
+    if (mode === 'mill') { const aeIn = frac.ae * v('d'), thinIn = !!(c ? thinIncluded(c) && hemRow(c, t) : gq?.hem && gq.thinIn), skipThin = thinIn || !!(c && radialCovers(c, aeIn, v('d')) && passOf(c) === 'Finish');
       o = compute({ sfm: v('sfm'), d: v('d'), fpt: v('fpt'), z: v('z'), ae: aeIn, ap: frac.ap * v('d'), stickout: v('so'), maxRpm: v('maxRpm'), maxHp: v('maxHp'), iso: c?.iso || matSel()?.iso, thin: !skipThin, rpmD: BALL() ? ballEffDia(v('d'), frac.ap * v('d')) : 0 });
       o.skipThin = skipThin; o.thinIn = thinIn;
       extra = card('Est. power', metric ? (o.hp * 0.7457).toFixed(2) + ' kW' : (o.hp < 1 ? o.hp.toFixed(2) : o.hp.toFixed(1)) + ' HP', `DERIVED · DOC ${ENG.ap === 'mfg' ? 'manufacturer' : ENG.ap === 'yours' ? 'YOUR VALUE' : ENG.ap === 'hemdef' ? 'DERIVED shop default 2×D for HEM' : 'default'}, WOC ${ENG.ae === 'mfg' ? 'manufacturer' : ENG.ae === 'yours' ? 'YOUR VALUE' : ENG.ae === 'hemdef' ? 'DERIVED shop default 10% of D for HEM' : ($('cut').value === 'Slot' && frac.ae > 0.99 ? 'full slot' : 'default 25%')} · MRR ${metric ? (o.mrr * 16.387).toFixed(1) + ' cm³/min' : o.mrr.toFixed(3) + ' in³/min'} at WOC ${uLen(frac.ae * v('d'), 3)} × DOC ${uLen(frac.ap * v('d'), 3)}`) + (LV?.torqueNm && torqueNeedNm(o.hp, o.rpm) > LV.torqueNm ? (() => { const n = torqueNeedNm(o.hp, o.rpm), ft = LV.torqueU === 'ftlb'; return `<div class="card wide"><div class="b"><span class="warn">Live-tool torque: needs ~${ft ? (n / 1.35582).toFixed(1) + ' ft·lb' : n.toFixed(1) + ' N·m'} at ${Math.round(o.rpm)} RPM, your live tool max ${ft ? (LV.torqueNm / 1.35582).toFixed(1) + ' ft·lb' : LV.torqueNm + ' N·m'} (YOUR VALUE)</span> · reduce DOC/WOC · DERIVED from the power estimate (9549 × kW ÷ RPM)</div></div>`; })() : '') + (o.hpCapped ? `<div class="card wide"><div class="b"><span class="warn">feed cut to fit ${LV?.hp ? 'live-tool HP (YOUR VALUE)' : 'machine HP'}</span></div></div>` : ''); }
@@ -710,7 +722,7 @@ $('cond').onchange = () => { fill(); recent(); }; $('cool').onchange = () => { i
 ['ae', 'aeU'].forEach(i => $(i).addEventListener('input', () => { if (i === 'ae') ENG.ae = 'yours'; readEng(); }));
 ['ap', 'apU'].forEach(i => $(i).addEventListener('input', () => { if (i === 'ap') ENG.ap = 'yours'; readEng(); }));
 $('apT').addEventListener('input', () => { ENG.ap = 'yours'; engTags(); });
-$('ae').onchange = () => { readEng(); const t = curTool();
+$('ae').onchange = () => { const prevAe = frac.ae; readEng(); if (Math.abs(frac.ae - prevAe) > 1e-6) ENG.ae = 'yours'; const t = curTool();
   if (t && mode === 'mill' && $('cut').value !== 'Slot' && ENG.ae === 'yours') { const i = preferFinish(t.conditions, frac.ae * inV('d'), inV('d'), c => isoOk(c) && c.sfm && c.feed && (!$('pass').value || passOf(c) === $('pass').value)); if (i != null && String($('cond').value) !== String(i) && [...$('cond').options].some(o => o.value === String(i))) { $('cond').value = String(i); fill(); return; } }
   if (isGen()) return fillGeneric();
   if (t?.conditions[$('cond').value]?.feed?.byWoc) fill(); };
