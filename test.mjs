@@ -1548,3 +1548,46 @@ console.log('estimate tests ok');
   const src = fs.readFileSync('app.js', 'utf8');
   assert.match(src, /hemdef: ' · DERIVED shop default/);
   console.log('HSM/HEM rules 1-4 tests pass'); }
+{ // HEM follow-ups (ME re-run of the mill jobs, Dec 29 2026)
+  const { hemQuote } = await import('./fallback.js');
+  const { compute } = await import('./calc.js');
+  const base = JSON.parse(fs.readFileSync('data/_baseline.json', 'utf8'));
+  const mats = JSON.parse(fs.readFileSync('data/materials.json', 'utf8')).materials;
+  const M = id => mats.find(m => m.id === id);
+  const app = fs.readFileSync('app.js', 'utf8');
+
+  // Fix 1: red line when no machine profile and no Max RPM, and RPM > 15,000 or HP > 20; all mill modes; text only.
+  assert.match(app, /const BEYOND = 'Set your Max RPM; this is beyond most spindles\.';/);
+  assert.match(app, /function beyondWarn\(\) \{\s*if \(mode !== 'mill' \|\| !MILLRUN \|\| !noLimit\(\)\) return;\s*if \(!\(MILLRUN\.rpm > 15000 \|\| MILLRUN\.hp > 20\)\) return;/);
+  assert.match(app, /insertAdjacentHTML\('afterbegin'/, 'warning goes at the top of the cards');
+  assert.equal((app.match(/beyondWarn\(\);/g) ?? []).length, 2, 'called for solid and indexable mill cards');
+  assert.doesNotMatch(app, /BEYOND[\s\S]{0,400}maxRpm\s*=\s*\d/, 'no invented RPM cap');
+  // 3/4" 3-flute uncoated 6061 HEM: 40,747 RPM / 2,017 IPM uncapped -> over both limits
+  const unc = hemQuote({ baseline: base, mode: 'mill', kind: 'End mill', sub: 'carbide', coat: 'uncoated', d: 0.75, z: 3, iso: 'N', mat: M('al6061') });
+  assert.ok(unc.rpm > 15000);
+  // Entering Max RPM 12000 caps RPM and scales IPM by the same ratio (same chip load)
+  const cap = hemQuote({ baseline: base, mode: 'mill', kind: 'End mill', sub: 'carbide', coat: 'uncoated', d: 0.75, z: 3, iso: 'N', mat: M('al6061'), maxRpm: 12000 });
+  assert.equal(Math.round(cap.rpm), 12000);
+  assert.ok(Math.abs(cap.ipm - unc.ipm * 12000 / unc.rpm) < 1e-6, 'IPM scaled to capped RPM');
+  assert.equal(+cap.ipm.toFixed(1), 594.0);
+  const c0 = compute({ sfm: 8000, d: 0.75, fpt: 0.0165, z: 3, ae: 0.0375, ap: 1.5, stickout: 0, iso: 'N' });
+  const c1 = compute({ sfm: 8000, d: 0.75, fpt: 0.0165, z: 3, ae: 0.0375, ap: 1.5, stickout: 0, iso: 'N', maxRpm: 12000 });
+  assert.ok(c1.capped && Math.abs(c1.fpt - c0.fpt) < 1e-12 && Math.abs(c1.ipm / c0.ipm - 12000 / c0.rpm) < 1e-9);
+
+  // Fix 2: Garr TMS/TMR p.304 prints the chip load at 2% radial engagement only, no WOC range: keep 2% and say so.
+  const g4140 = hemQuote({ baseline: base, mode: 'mill', kind: 'End mill', sub: 'carbide', coat: 'altin', d: 0.5, z: 4, iso: 'P', mat: M('4140-ann') });
+  assert.equal(g4140.brand, 'Garr Tool'); assert.equal(g4140.hemAe, 0.02); assert.equal(g4140.hemAeOnly, true); assert.equal(g4140.thinIn, true);
+  assert.equal(Math.round(g4140.rpm), 1910); assert.equal(+g4140.ipm.toFixed(1), 32.5);
+  const g304 = hemQuote({ baseline: base, mode: 'mill', kind: 'End mill', sub: 'carbide', coat: 'altin', d: 0.5, z: 4, iso: 'M', mat: M('ss304') });
+  assert.equal(g304.hemAeOnly, true);
+  assert.match(app, /prints this chip load at 2% radial engagement only/);
+  const hv = hemQuote({ baseline: base, mode: 'mill', kind: 'End mill', sub: 'carbide', coat: 'altin', d: 0.75, z: 3, iso: 'N', mat: M('al6061') });
+  assert.equal(hv.hemAeOnly, false);
+
+  // Fix 3: Helical HVAL-5 p.1 is a 5-flute line and does not print that its HEM IPT already includes chip thinning.
+  assert.equal(hv.series, 'HVAL-5'); assert.equal(hv.hemFl, 5); assert.equal(hv.thinIn, false);
+  assert.equal(unc.hemFl, 3, 'YG-1 ALU-POWER HPC is a 3-flute line');
+  assert.match(app, /This HEM row is printed for a \$\{gq\.hemFl\}-flute tool/);
+  const hval = JSON.parse(fs.readFileSync('data/helical-solutions-hval-5.json', 'utf8')).tools[0];
+  assert.ok(!hval.conditions.some(c => /thin/i.test(c.source?.notes ?? '')), 'Helical HVAL-5 sheet says nothing about chip thinning');
+  console.log('HEM follow-up tests pass'); }

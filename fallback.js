@@ -385,6 +385,8 @@ export function noteBaseline(t) {
     if (tap && !pointRow && /35\s*-\s*45\s*HRC/i.test(c.label ?? '')) { const p35 = t.conditions.find(x => x?.iso === c.iso && x.sfm && /~\s*35\s*HRC/i.test(x.label ?? '')); if (p35) extra.alt = `OSG prints ${p35.sfm.min}${p35.sfm.max > p35.sfm.min ? `–${p35.sfm.max}` : ''} SFM for ~35 HRC (p. ${pageNum(p35.source?.page) || ''}).`; }
     if (sSpan) extra.sfmHi = Math.round(sSpan[1]); if (fSpan) extra.fRange = fSpan.map(x => +x.toFixed(5));
     if (hem) { const ae = c.aex ?? c.woc ?? hemRadialLimit(c); if (ae > 0) extra.hemAe = ae; if (c.apx > 0) extra.hemAp = c.apx; if (thinIncluded(c)) extra.thinIn = 1;
+      const fl = +(t.flutes || t.specs?.flutes) || 0; if (fl > 0) extra.hemFl = fl; // printed flute count of the HEM tool, to say when a generic card's flute count differs
+      if (/AT 2% RADIAL ENGAGEMENT/i.test(`${c.source?.notes ?? ''}`) && ae === 0.02) extra.hemAeOnly = 1; // Garr TMS/TMR p.304: chip load printed at 2% radial engagement only
     }
     if (t.mode === 'turn') extra.op = SUPERHARD.test(`${t.series ?? ''} ${t.type ?? ''} ${t.grade ?? ''} ${c.grade ?? ''} ${c.label ?? ''}`) ? 'Superhard' : turnOpOf(t, c);
     // Blade / insert width printed on parting and grooving rows (Seco "ap = insert width", Tungaloy insert CW). Used to keep Swiss small-part rows off generic parting cards (ME, Dec 8).
@@ -664,7 +666,7 @@ export function genericQuote({ baseline, mode, kind, sub = 'hss', coat = 'uncoat
   return {
     step: 5, estimate: true, sfm, fpt, feedKind, rpm, ipm, thin, text, warn, caution, note, hardNote, capped: !!capNote, sfmAdj, smallNote, shopHalf, group: hit.group, coatUsed: useCoat, coatNote, unsure,
     url: c.url, page: c.page, brand: c.brand, series: c.series, catalog: c.catalog, derived: [],
-    ...(kind === 'HEM' ? { hemAe: c.hemAe ?? null, hemAp: c.hemAp ?? null, thinIn: !!c.thinIn } : {}),
+    ...(kind === 'HEM' ? { hemAe: c.hemAe ?? null, hemAp: c.hemAp ?? null, thinIn: !!c.thinIn, hemFl: c.hemFl ?? null, hemAeOnly: !!c.hemAeOnly } : {}),
   };
 }
 // Plastics: no maker in the data prints a plastic parting/grooving row with a feed (Iscar prints plastic parting speeds only).

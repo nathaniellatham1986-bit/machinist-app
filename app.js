@@ -2,7 +2,7 @@ import { MODES, migrate, forMode, upsertMachine, dedupeMachines, removeMachine, 
 import { enhance } from './combo.js';
 import { estimate, borrowOther, ESTIMATES_ON, EST_MODES, RUNG3_ON, sizeTxt } from './estimate.js';
 import { packTool, resolveFeed, genericQuote, ballQuote, hemQuote, hemRow, hemRadialLimit, thinIncluded, thinIncludedNote, preferFinish, radialCovers, thinNote, COAT_LABEL, substrateOf, noRowLine, matchPart, rowCutTag } from './fallback.js';
-import { matBad, brandUsable, commonDrillMm, nice, compute, sulph303, medForMild, mildCarbonNote, dropMedWhenLow, dataAt, dataRank, withPairs, holdReview, noDataWhy, sharedPartial, partialListNote, drill, turn, tap, pick, coolModes, COOL_NAMES, shared303, printedAt, printedRun, matchMat, passOf, cutOf, turnOpOf, turnOpsOf, kindOf as kindOf0, isBallNose, ballEffDia, scallopHeight, INDEXABLE_ON, bodyAt, bodyDc, indexablePair, indexableWocs, millIndexable, tapTypeOf, boreLimit, gradeList, pickGrade, gradesOf, geoName, css, stickoutFactor, usedFzParts, torqueNeedNm, iprFromFz, fzFromPerD, matPref, threadPitchIn, inRange, isTaperThread, threadFeed, pitchCovers, distinctName, lowEnd, drillRank, isGun, isMFDrill, rangeText, classifyOverride, classifyEng, engFrac, drillTier, rowDia, rowExcludes, toolLifeOf, GRADE_ALIASES, resolveMatId } from './calc.js';
+import { matBad, brandUsable, commonDrillMm, nice, compute, UNIT_HP, sulph303, medForMild, mildCarbonNote, dropMedWhenLow, dataAt, dataRank, withPairs, holdReview, noDataWhy, sharedPartial, partialListNote, drill, turn, tap, pick, coolModes, COOL_NAMES, shared303, printedAt, printedRun, matchMat, passOf, cutOf, turnOpOf, turnOpsOf, kindOf as kindOf0, isBallNose, ballEffDia, scallopHeight, INDEXABLE_ON, bodyAt, bodyDc, indexablePair, indexableWocs, millIndexable, tapTypeOf, boreLimit, gradeList, pickGrade, gradesOf, geoName, css, stickoutFactor, usedFzParts, torqueNeedNm, iprFromFz, fzFromPerD, matPref, threadPitchIn, inRange, isTaperThread, threadFeed, pitchCovers, distinctName, lowEnd, drillRank, isGun, isMFDrill, rangeText, classifyOverride, classifyEng, engFrac, drillTier, rowDia, rowExcludes, toolLifeOf, GRADE_ALIASES, resolveMatId } from './calc.js';
 let PASSNOTE = ''; // Review3 #4: set when the chosen Pass has no rows for this tool
 const $ = id => document.getElementById(id);
 const J = u => fetch(u).then(r => r.json());
@@ -523,7 +523,8 @@ function tapDrillInfo(c) { const th = threads.threads[$('thr').value]; if (!th) 
 function tapBox() { const e = $('tdBox'); if (!e) return; e.hidden = mode !== 'tap'; if (mode !== 'tap') return;
   const k = tapDrillInfo(curTool()?.conditions[$('cond').value]);
   e.innerHTML = `<span class="tdl">Drill</span><b class="tdv">${esc(String(k.val))}</b>${k.sub ? `<span class="tdm">${k.sub}</span>` : ''}<small class="tds${k.src === 'warn' ? ' warn' : ''}">${k.src === 'warn' ? 'Form tap: no mfr drill — not the 75% cutting drill' : k.src}</small>`; }
-function run() { tapBox(); updateFindLink(); favMark();
+let MILLRUN = null; // RPM and estimated HP of the mill card just drawn, for the beyond-most-spindles warning
+function run() { MILLRUN = null; tapBox(); updateFindLink(); favMark();
   // Known tool, Cut = HEM: printed engagement on a printed HEM/HSM row prefills WOC/DOC; any missing engagement (or a non-HEM row used for HEM) defaults to DERIVED shop default 10% WOC, 2xD DOC (ME, Dec 29) unless you typed one.
   if (mode === 'mill' && !isGen() && $('tool').value) { const cK = curTool()?.conditions?.[$('cond').value], isHemRow = !!(cK && hemRow(cK, curTool())), m = mfgEng(cK, inV('d'));
     let ch = false;
@@ -560,6 +561,11 @@ function run() { tapBox(); updateFindLink(); favMark();
   if (gq?.hardNote) w += `<div class="out"><span class="amb">${esc(gq.hardNote)}</span></div>`;
   if (gq?.ballNote) w += `<div class="out"><span class="amb">${esc(gq.ballNote)}</span></div>`;
   if (gq?.hemNote) w += `<div class="out"><span class="amb">${esc(gq.hemNote)}</span></div>`;
+  // HEM follow-ups (ME re-run, Dec 29): say when the printed HEM row is for a different flute count, and when Garr prints its chip load at 2% WOC only.
+  if (gq?.hem && mode === 'mill') { const zc = +$('z').value || 4;
+    if (gq.hemFl > 0 && gq.hemFl !== zc) w += `<div class="out" id="hemFlute"><span class="amb">This HEM row is printed for a ${gq.hemFl}-flute tool (${esc(gq.brand)} ${esc(gq.series)}); your card is set to ${zc} flute${zc === 1 ? '' : 's'}. Check the flute count before running these numbers.</span></div>`;
+    if (gq.hemAeOnly) w += `<div class="out" id="hemAeOnly"><span class="mut">${esc(gq.brand)} p. ${esc(String(gq.page || '').replace(/^p\.?\s*/, ''))} prints this chip load at 2% radial engagement only (“CHIPLOAD PER TOOTH (Fz) AT 2% RADIAL ENGAGEMENT”) and prints no WOC range, so the default WOC stays at the printed 2%. ${esc(gq.brand)} also prints “ap = full flute length”; DOC 2×D is the DERIVED shop default.</span></div>`;
+  }
   if (gq?.smallNote) w += `<div class="out" id="smallNote"><span class="amb">${esc(gq.smallNote)}</span><br><span class="mut">${esc(gq.shopHalf)}</span></div>`;
   if (gq?.note) w += `<div class="out"><span class="mut">${esc(gq.note)}</span></div>`; // gray
   const held = curTool();
@@ -593,6 +599,7 @@ function run() { tapBox(); updateFindLink(); favMark();
   if (PR) { const r = printedRun(PR, { dIn: v('d'), z: v('z'), maxRpm: v('maxRpm') }), ps = `${src} · printed for Ø${PR.key} ${PR.unit}`;
     if (mode === 'mill' && c && hemRow(c, curTool()) && thinIncluded(c)) w += `<div class="mut" style="margin-top:10px">${esc(thinIncludedNote(t?.brand))}</div>`;
     const capT = r.capped ? `<span class="warn">CAPPED: printed ${PR.rpm} RPM scaled to ${mineCaps() ? `your max (${MYRPM()})` : LV?.rpm ? 'live-tool max RPM (YOUR VALUE)' : 'machine max'}; feed scaled by the same ratio</span> · ` : '';
+    MILLRUN = { rpm: r.rpm, hp: mode === 'mill' && r.ipm != null ? r.ipm * frac.ae * v('d') * frac.ap * v('d') * (UNIT_HP[c?.iso || matSel()?.iso] ?? 1) : null };
     if (r.capped) BAR.capped = true; BAR.push(['RPM', Math.round(r.rpm)], [metric ? 'mm/min' : 'IPM', r.ipm != null ? uIpm(r.ipm) : '—']); cards += (mode === 'mill' && LV && r.ipm != null && r.rpm > 0 ? card(metric ? 'Feed mm/rev' : 'Feed IPR', uFeed(r.ipm / r.rpm), 'DERIVED (printed table feed ÷ printed RPM) · for the lathe live-tool feed') : '') + card('RPM', Math.round(r.rpm), capT + 'MANUFACTURER PRINTED · ' + ps) + (r.ipm != null ? card(FPL, uIpm(r.ipm), capT + 'MANUFACTURER PRINTED table feed' + (PR.tableFeed.unit === 'mm/min' ? ` (${PR.tableFeed.value} mm/min)` : '') + ' · ' + ps) : card(FPL, '—', 'no table feed printed at this diameter', 'none'))
       + card(SPL, uSp(r.sfm), 'DERIVED from printed RPM × diameter') + (r.fz != null ? card(mode === 'drill' ? 'IPR' : 'Chip load', uFeed(mode === 'drill' ? r.ipm / r.rpm : r.fz), 'DERIVED from printed feed ÷ (RPM' + (mode === 'drill' ? ')' : ' × flutes)')) : ''); }
   else {
@@ -628,6 +635,7 @@ function run() { tapBox(); updateFindLink(); favMark();
     const boreRpmB = mode === 'bore' ? `DERIVED from SFM at the bore diameter (the hole being cut) ${uLen(v('d'))}` : '';
     const boreIpmB = mode !== 'bore' ? '' : boreFz ? `DERIVED: RPM × feed/tooth × ${v('z') || 1} cutting edge${(v('z') || 1) === 1 ? '' : 's'}. Feed is the manufacturer per-tooth value` : 'DERIVED: RPM × feed/rev. Feed is the manufacturer per-rev value';
     cards += (mode === 'mill' && LV && iprFromFz(v('fpt'), v('z')) ? card(metric ? 'Feed mm/rev' : 'Feed IPR', uFeed(iprFromFz(v('fpt'), v('z'))), 'DERIVED (printed chip load × Z flutes) · for the lathe live-tool feed') : '') + card('RPM', Math.round(o.rpm), [(o.capped ? `<span class="warn">${capLbl(LV?.rpm)}</span>` : ''), calc, boreRpmB].filter(Boolean).join(' · ')) + (TH() ? '' : card(FPL, uIpm(o.ipm, mode === 'mill' ? 1 : 2), [calc + soN, boreIpmB].filter(Boolean).join(' · '))) + extra;
+    if (mode === 'mill') MILLRUN = { rpm: o.rpm, hp: o.hp };
     if (o.capped) BAR.capped = true;
     BAR.push(['RPM', Math.round(o.rpm)], BAR.ipr ? [metric ? 'mm/rev' : 'IPR', uFeed(v('fpt'))] : [metric ? 'mm/min' : 'IPM', uIpm(o.ipm, mode === 'mill' ? 1 : 2)]);
   }
@@ -670,6 +678,7 @@ function run() { tapBox(); updateFindLink(); favMark();
     $('cards').innerHTML = `<div class="out"><span class="warn">Catalogs don't print facing separately. Use the Turn numbers for the same insert.</span><br><button id="faceTurn" class="chip">Switch Operation to Turn</button></div>`;
     $('faceTurn').onclick = () => { $('top').value = 'Turn'; fillBrand(); }; }
   $('out').hidden = true;
+  beyondWarn();
   $('bar').innerHTML = BAR.length ? BAR.map(([k, x]) => `<span>${x} <small>${k}</small></span>`).join('') + `<small class="tn" title="${esc(t ? (mode === 'tap' ? geo(t) : short(t.series)) : '')}">${t ? (mode === 'tap' ? geo(t) : short(t.series)) : isGen() ? 'Generic / Unknown' : ''}</small>` + (usesR3 ? '<small class="r3w">ESTIMATE</small>' : usesEst ? '<small class="estw">ESTIMATE</small>' : '') : TH() && (t || isGen()) && !threadPitchIn(+$('tpi').value, $('pitchU').value) ? '<small>Enter TPI</small>' : `<small>${half || (isGen() ? 'Generic / Unknown' : 'Enter a diameter')}</small>`;
   if (noLimit()) $('bar').innerHTML += '<span class="warn" style="font-size:15px;width:100%">No machine selected — RPM not limited</span>';
   // Shop-floor: the sticky bar says when the RPM shown is a cap, and whose cap (IPM there is already at the capped RPM).
@@ -844,6 +853,16 @@ function paintEstimate(d, extra = '') {
   $('bar').innerHTML = `<span>${Math.round(o.rpm)} <small>RPM</small></span><span>${uIpm(o.ipm, mode === 'mill' ? 1 : 2)} <small>${metric ? 'mm/min' : 'IPM'}</small></span><small class="r3w">ESTIMATE</small>`;
   return true;
 }
+// Beyond most spindles (ME re-run, Dec 29): with no machine profile and no Max RPM, a mill card over 15,000 RPM or 20 HP gets a red line at the top.
+// Text only; nothing is capped at an invented number. The user enters their own Max RPM, which caps RPM and scales IPM at the same chip load.
+const BEYOND = 'Set your Max RPM; this is beyond most spindles.';
+function beyondWarn() {
+  if (mode !== 'mill' || !MILLRUN || !noLimit()) return;
+  if (!(MILLRUN.rpm > 15000 || MILLRUN.hp > 20)) return;
+  if ($('cards').querySelector('#beyond')) return;
+  $('cards').insertAdjacentHTML('afterbegin', `<div class="out" id="beyond"><span class="warn" style="font-size:18px">${BEYOND}</span></div>`);
+}
+
 function runIx() { const t = ixTool(), d = inV('d'), body = bodyAt(t, d), f = t.conditions[$('ixIns').value], gr = $('ixGr').value; ixInserts();
   const card = (k, val, b, cls = '') => `<div class="card ${cls}"><div class="k">${k}</div><div class="v">${val}</div><div class="b">${b}</div></div>`, NO = '<span class="warn">—</span>';
   const done = (html, bar) => { $('cards').innerHTML = html; $('out').hidden = true; $('bar').innerHTML = bar + (noLimit() ? '<span class="warn" style="font-size:15px;width:100%">No machine selected — RPM not limited</span>' : '');
@@ -868,6 +887,8 @@ function runIx() { const t = ixTool(), d = inV('d'), body = bodyAt(t, d), f = t.
   cards += card('Body', `<span style="font-size:22px">${esc(body.part)}</span>`, `Dc ${dc.toFixed(2)} in · ${body.z} pockets · max ${body.maxRpm} rpm · ap max ${body.apMax?.value ?? '?'} in${body.kapr ? ` · κr ${body.kapr.deg}° (Seco p.${esc(body.kapr.page)})` : ''} · ${ixCite(body.source)}`, 'wide')
     + card('DOC / WOC', `<span style="font-size:22px">DOC ${uLen(ap, 3)}<br>WOC ${pct(woc)} = ${uLen(woc * dc, 3)}</span>`, (apW ? `<span class="amb">DOC is over this insert's max ap ${body.apMax.value} in (${ixCite(body.source)})</span> · ` : '') + `recommended ap ${f.ap ? f.ap.value + ' ' + f.ap.unit : 'not printed'} (${ixCite(f.source)})`, 'wide');
   const note = `<div class="out"><small>fz used as printed at its WOC: no chip-thinning applied. Seco prints no entering-angle correction for ${esc(t.series)}, so none is applied. Speed and feed are both Seco rows for the same grade; nothing borrowed.</small></div>`;
-  done((apW ? `<div class="out"><span class="amb">DOC ${uLen(ap, 3)} is over the ${body.apMax.value} in max ap for ${esc(body.insert)}.</span></div>` : '') + `<div class="cards">${cards}</div>` + note,
+  MILLRUN = o && o.ipm != null ? { rpm: o.rpm, hp: o.hp } : null;
+    done((apW ? `<div class="out"><span class="amb">DOC ${uLen(ap, 3)} is over the ${body.apMax.value} in max ap for ${esc(body.insert)}.</span></div>` : '') + `<div class="cards">${cards}</div>` + note,
     (o && o.ipm != null ? `<span>${Math.round(o.rpm)} <small>RPM</small></span><span>${uIpm(o.ipm)} <small>${metric ? 'mm/min' : 'IPM'}</small></span>` : '<small>Estimate</small>') + `<small>${esc(body.part)}</small>`);
+  beyondWarn();
   if (!o || o.ipm == null) { if (paintEstimate(d)) return; } }
