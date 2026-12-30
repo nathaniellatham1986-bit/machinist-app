@@ -661,8 +661,8 @@ export function genericQuote({ baseline, mode, kind, sub = 'hss', coat = 'uncoat
   const runAe = ae != null ? ae : (mode === 'mill' ? (kind === 'HEM' ? (c.hemAe ?? 0.10) : 0.25) * d : d);
   const runAp = ap != null ? ap : (kind === 'HEM' ? (c.hemAp ?? 2) * d : d);
   let rpm = 0, ipm = 0, thin = null;
-  if (mode === 'mill') { const rs0 = userWoc && ae != null && c.feedKind === 'fz' ? wocRescale(ae / d, c.aePrinted) : null, rescale = rs0 && rs0.state !== 'same' ? rs0 : null;
-    const o = compute({ sfm, d, fpt, z: z || 1, ae: runAe, ap: runAp, stickout: 0, maxRpm, maxHp, iso, thin: !(kind === 'HEM' && c.thinIn), rescale }); rpm = o.rpm; ipm = o.ipm; thin = o.thin; }
+  if (mode === 'mill') { const own = c.feedKind === 'fz' && c.aePrinted > 0, rs0 = own ? wocRescale(runAe / d, c.aePrinted) : null, rescale = rs0 && (rs0.state === 'rescaled' || (userWoc && rs0.state === 'capped')) ? rs0 : null;
+    const o = compute({ sfm, d, fpt, z: z || 1, ae: runAe, ap: runAp, stickout: 0, maxRpm, maxHp, iso, thin: !own && !(kind === 'HEM' && c.thinIn), rescale }); rpm = o.rpm; ipm = o.ipm; thin = o.thin; }
   else if (mode === 'turn') { const o = turn({ sfm, d, ipr: fpt, ap: ap != null ? ap : 0.04, maxRpm }); rpm = o.rpm; ipm = o.ipm; }
   else { const o = drill({ sfm, d, ipr: fpt ?? 0, maxRpm }); rpm = o.rpm; ipm = o.ipm; }
   return {
@@ -713,8 +713,21 @@ export const thinIncludedNote = brand => `${brand || 'The maker'} prints that it
 export function printedAe(c, t) {
   if (!c) return null;
   const ae = c.woc ?? c.aex ?? (hemRow(c, t) ? hemRadialLimit(c) : null);
-  return +ae > 0 ? +ae : null;
+  if (+ae > 0) return +ae;
+  // Absolute radial width (FRAISA, Union Tool): divide by the single diameter printed for that row.
+  if (c.ae && (c.ae.unit === 'mm' || c.ae.unit === 'in') && !c.paired) {
+    const width = +(c.ae.value ?? c.ae.max);
+    let dPrinted = 0;
+    const bd = c.feed?.byDiameter ? Object.keys(c.feed.byDiameter) : [];
+    if (bd.length === 1 && (c.feed.unit === 'mm' || c.feed.unit === 'in')) dPrinted = +bd[0] * toIn(1, c.feed.unit);
+    else if (!bd.length && t?.diameters_mm?.length === 1) dPrinted = +t.diameters_mm[0] / 25.4;
+    else if (!bd.length && t?.diameters_in?.length === 1) dPrinted = +t.diameters_in[0];
+    if (width > 0 && dPrinted > 0) return Math.min(1, +(width * toIn(1, c.ae.unit) / dPrinted).toFixed(6));
+  }
+  return null;
 }
+// ME, Dec 29 2026: a chip load printed together with its own WOC already fits that WOC. This is the app's rule.
+export const printedWocNote = hem => hem ? "Maker's HEM chip load is printed for its own WOC; no extra thinning" : "Maker's chip load is printed for its own WOC; no extra thinning";
 export function hemRadialLimit(c) {
   const m = String(c?.source?.notes ?? '').match(/HEM \(High Efficiency Milling\) \| Up to Max LOC \| Up to (\d+)% Diameter/);
   return m ? +m[1] / 100 : null;
