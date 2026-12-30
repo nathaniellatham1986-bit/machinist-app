@@ -102,7 +102,7 @@ export function packTool(t, key = '') {
     const feed = c.feed ? packFeed(c.feed) : null;
     if (!(sfm > 0) || (t.mode !== 'tap' && !feed)) continue;
     rows.push({
-      iso: c.iso, cut: cutOf(c), pass: passOf(c), sfm, feed, label: c.label || '', operation: c.operation || '',
+      iso: c.iso, cut: hemRow(c, t) ? 'HEM' : cutOf(c), pass: passOf(c), sfm, feed, label: c.label || '', operation: c.operation || '',
       materials: c.materials, sourceGroup: c.sourceGroup, subgroup: c.subgroup, material: c.material,
       strictMaterials: c.strictMaterials, excludeMaterials: c.excludeMaterials,
       page: c.source.page || '', url: c.source.url || '', catalog: c.source.catalog || '', coat: coatOf(t, c),
@@ -368,7 +368,10 @@ export function noteBaseline(t) {
   if (!kinds.length) return;
   for (const c of t.conditions) {
     if (!c?.sfm || (!c.feed && !tap) || c.status === 'shop-proven' || c.status === 'derived' || c.paired || c.iso === '*' || !c.source || !['catalog', 'label'].includes(c.source.kind)) continue;
-    if (!pageNum(c.source.page) || lightRow(c) || COMBO_ROW.test(`${c.label ?? ''} ${c.operation ?? ''}`)) continue; // every baseline number cites a page; light-cut rows stay out
+    // Printed HEM/HSM rows are light-cut rows for the End mill baseline (still out of it) but become HEM cells for Cut = HEM.
+    const hem = t.mode === 'mill' && !ball && !held && kinds.includes('End mill') && hemRow(c, t);
+    if (!pageNum(c.source.page) || (lightRow(c) && !hem) || COMBO_ROW.test(`${c.label ?? ''} ${c.operation ?? ''}`)) continue; // every baseline number cites a page; light-cut rows stay out
+    const rowKinds = hem ? (lightRow(c) ? ['HEM'] : [...kinds, 'HEM']) : kinds;
     const sfm = minNum(c.sfm, SPK(c.sfm.unit));
     const feed = tap ? null : packFeed(c.feed, midNum); // speed at the low end, chip load at the middle of the printed range
     const fk = c.feed?.unit ? toIn(1, c.feed.unit) : 1, fSpan = tap ? null : span(c.feed?.range, fk), sSpan = span(c.sfm, SPK(c.sfm.unit));
@@ -381,6 +384,8 @@ export function noteBaseline(t) {
     const pointRow = /~\s*\d+\s*HRC/i.test(c.label ?? '');
     if (tap && !pointRow && /35\s*-\s*45\s*HRC/i.test(c.label ?? '')) { const p35 = t.conditions.find(x => x?.iso === c.iso && x.sfm && /~\s*35\s*HRC/i.test(x.label ?? '')); if (p35) extra.alt = `OSG prints ${p35.sfm.min}${p35.sfm.max > p35.sfm.min ? `–${p35.sfm.max}` : ''} SFM for ~35 HRC (p. ${pageNum(p35.source?.page) || ''}).`; }
     if (sSpan) extra.sfmHi = Math.round(sSpan[1]); if (fSpan) extra.fRange = fSpan.map(x => +x.toFixed(5));
+    if (hem) { const ae = c.aex ?? c.woc ?? hemRadialLimit(c); if (ae > 0) extra.hemAe = ae; if (c.apx > 0) extra.hemAp = c.apx; if (thinIncluded(c)) extra.thinIn = 1;
+    }
     if (t.mode === 'turn') extra.op = SUPERHARD.test(`${t.series ?? ''} ${t.type ?? ''} ${t.grade ?? ''} ${c.grade ?? ''} ${c.label ?? ''}`) ? 'Superhard' : turnOpOf(t, c);
     // Blade / insert width printed on parting and grooving rows (Seco "ap = insert width", Tungaloy insert CW). Used to keep Swiss small-part rows off generic parting cards (ME, Dec 8).
     const bw = t.mode === 'turn' && /^(Part|Groove)$/.test(extra.op) ? bladeWidth(t, c) : null;
@@ -401,7 +406,7 @@ export function noteBaseline(t) {
     // Generic OD Groove card (ME, Dec 23): face-grooving and internal-grooving rows (Tungaloy TCF18L face grooving, tinymini-turn internal grooving,
     // Iscar GFQR / MIFR face grooving, Mitsubishi S-SL5N internal grooving ...) stay out unless the row is also printed for external / OD grooving.
     const faceInt = t.mode === 'turn' && FACE_INT_GROOVE.test(nm + ' ' + (c.label ?? '')) && !EXT_GROOVE.test(nm + ' ' + (c.label ?? ''));
-    const putK = cell => { for (const kind of kinds) for (const o of ops) { const cc = o !== cell.op ? { ...cell, op: o } : cell;
+    const putK = cell => { for (const kind of rowKinds) for (const o of ops) { const cc = o !== cell.op ? { ...cell, op: o } : cell;
       if (smallBlade && /^(Part|Groove)$/.test(cc.op ?? '')) continue;
       if (faceInt && cc.op === 'Groove') continue;
       if (!pointRow) consider({ ...cc, kind }, rowId); for (const [mat, tier] of mats) consider({ ...cc, kind, mat, tier }, rowId); } };
@@ -650,14 +655,16 @@ export function genericQuote({ baseline, mode, kind, sub = 'hss', coat = 'uncoat
   if (sfmAdj) text += ` DERIVED speed: ${sfmAdj}.`;
   if (colNote) text += ` Drill ${colNote}.`;
   else if ((mode === 'mill' || mode === 'drill') && at > 0 && inchSize(at) !== inchSize(d) && Math.abs(at - d) > 0.01) text += ` Nearest printed size ${inchSize(at)}.`;
-  const runAe = ae != null ? ae : (mode === 'mill' ? 0.25 * d : d);
+  const runAe = ae != null ? ae : (mode === 'mill' ? (kind === 'HEM' ? (c.hemAe ?? 0.10) : 0.25) * d : d);
+  const runAp = ap != null ? ap : (kind === 'HEM' ? (c.hemAp ?? 2) * d : d);
   let rpm = 0, ipm = 0, thin = null;
-  if (mode === 'mill') { const o = compute({ sfm, d, fpt, z: z || 1, ae: runAe, ap: ap != null ? ap : d, stickout: 0, maxRpm, maxHp, iso }); rpm = o.rpm; ipm = o.ipm; thin = o.thin; }
+  if (mode === 'mill') { const o = compute({ sfm, d, fpt, z: z || 1, ae: runAe, ap: runAp, stickout: 0, maxRpm, maxHp, iso, thin: !(kind === 'HEM' && c.thinIn) }); rpm = o.rpm; ipm = o.ipm; thin = o.thin; }
   else if (mode === 'turn') { const o = turn({ sfm, d, ipr: fpt, ap: ap != null ? ap : 0.04, maxRpm }); rpm = o.rpm; ipm = o.ipm; }
   else { const o = drill({ sfm, d, ipr: fpt ?? 0, maxRpm }); rpm = o.rpm; ipm = o.ipm; }
   return {
     step: 5, estimate: true, sfm, fpt, feedKind, rpm, ipm, thin, text, warn, caution, note, hardNote, capped: !!capNote, sfmAdj, smallNote, shopHalf, group: hit.group, coatUsed: useCoat, coatNote, unsure,
     url: c.url, page: c.page, brand: c.brand, series: c.series, catalog: c.catalog, derived: [],
+    ...(kind === 'HEM' ? { hemAe: c.hemAe ?? null, hemAp: c.hemAp ?? null, thinIn: !!c.thinIn } : {}),
   };
 }
 // Plastics: no maker in the data prints a plastic parting/grooving row with a feed (Iscar prints plastic parting speeds only).
@@ -677,7 +684,30 @@ function plasticPartQuote({ d, maxRpm = 0, op }) {
     url: '', page: '613', brand: 'Iscar', series: 'Parting cutting speeds', catalog: '', derived: [] };
 }
 
+// Cut = HEM on the generic path: a printed HEM/HSM cell for this pick, else the normal end-mill quote labeled DERIVED.
+export function hemQuote(args) {
+  const q = genericQuote({ ...args, kind: 'HEM' });
+  if (q) return { ...q, hem: true };
+  const e = genericQuote({ ...args, kind: 'End mill' });
+  return e ? { ...e, hemNote: 'DERIVED: no printed HEM/HSM row for this pick; the normal end-mill row is used' } : e;
+}
 // Ball nose with no printed ball-nose cell for this pick: the square end-mill generic quote stands in, with its own substrate/coating rules, labeled DERIVED.
+// Printed HEM / HSM rows: the row label or operation says HEM/HSM, or the catalog title says High Efficiency Milling / Side Cutting HSM.
+// Seco "Jabro HSM" is a product name on slotting/roughing rows, not an HEM process row, so it stays out.
+export const hemRow = (c, t) => {
+  if (/jabro/i.test(`${t?.series ?? ''}`)) return false;
+  const s = `${c?.label ?? ''} ${c?.operation ?? ''}`, cat = c?.source?.catalog ?? '';
+  return /(?:^|[\s·\-–(,])(?:HEM|HSM)(?:$|[\s·\-–),\d])/i.test(s) || /high efficiency milling/i.test(cat) || /side cutting hsm/i.test(cat);
+};
+// Maker prints that its listed feeds already include the radial chip-thinning adjustment (Garr TMS/TMR p.304, SGS footnote on its HSM pages).
+export const thinIncluded = c => /chip thinning (already applied|adjustments included)/i.test(`${c?.source?.notes ?? ''}`);
+export const thinIncludedNote = brand => `${brand || 'The maker'} prints that its listed feed rates already include the chip-thinning adjustment, so no radial chip thinning is added.`;
+// Helical HEM sheet DOC table (verbatim in the row notes): "HEM (High Efficiency Milling) | Up to Max LOC | Up to 10% Diameter".
+// The printed radial limit is stored as the WOC; ADOC "Up to Max LOC" is not a number, so no DOC is stored.
+export function hemRadialLimit(c) {
+  const m = String(c?.source?.notes ?? '').match(/HEM \(High Efficiency Milling\) \| Up to Max LOC \| Up to (\d+)% Diameter/);
+  return m ? +m[1] / 100 : null;
+}
 export function ballQuote(args) {
   // Only a Mill pick with Tool type Ball nose uses ball-nose cells. Drill, tap, turn and flat end mills get the plain generic quote (ME shop test, Dec 8).
   if (args.mode !== 'mill' || args.kind !== 'Ball nose') return genericQuote(args);

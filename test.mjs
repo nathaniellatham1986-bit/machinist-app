@@ -1386,8 +1386,8 @@ console.log('estimate tests ok');
   const { rowCutTag, genericQuote } = await import('./fallback.js');
   const src = fs.readFileSync('app.js', 'utf8');
   assert.ok(src.includes('const hrTag = rowCutTag(rowTxt);'), 'generic path flags HSM/roughing rows');
-  assert.ok(src.includes("const hr = rowCutTag(c.label);"), 'known-tool path flags HSM/roughing rows');
-  assert.ok(src.includes("import { packTool, resolveFeed, genericQuote, ballQuote, preferFinish, radialCovers, thinNote, COAT_LABEL, substrateOf, noRowLine, matchPart, rowCutTag } from './fallback.js';"), 'app imports rowCutTag');
+  assert.ok(/const hr = rowCutTag\(c\.label\)[^;]*;/.test(src), 'known-tool path flags HSM/roughing rows');
+  assert.ok(/import \{[^}]*\browCutTag\b[^}]*\} from '\.\/fallback\.js';/.test(src), 'app imports rowCutTag');
   const rough = ['Wrought Aluminum Alloy (2014, 5062, 6061, 7050, 7075, 7475) - Rgh', 'x - Rgh.', 'x (Rgh)',
     'TOOL STEELS MOLD AND DIE STEEL 300M · ≤ 375 Bhn or ≤ 40 HRc · Rough', 'PLASTICS - Unfilled 5% - 20% Filled - Roughing',
     'SMG 19 · SIDE MILLING - ROUGHING · Zn=4', 'STAINLESS STEELS … 38-45 Rc - Roughing (Ø0.015-0.047)',
@@ -1475,3 +1475,76 @@ console.log('estimate tests ok');
   for (const m of [A5, A7]) for (const mode of Object.keys(kinds)) for (const sub of ['hss', 'carbide']) { const q = gq(m, mode, sub, 0.5), s = gq(g('al6061'), mode, sub, 0.5); assert.ok(q && s); }
   const src = fs.readFileSync('app.js', 'utf8'); assert.ok(src.includes("matSel()?.sharedRow && matchMat(matSel(), c) === 'group'"), 'known-tool card says SHARED ROW');
   console.log('aluminum 7075 / 7050 tests pass'); }
+
+{ // HSM / HEM upgrade (ME rules 1-4, Dec 29 2026)
+  const { hemQuote, genericQuote, hemRow, hemRadialLimit, thinIncluded, thinIncludedNote, packTool } = await import('./fallback.js');
+  const { compute, thinFactor, appliedThin } = await import('./calc.js');
+  const base = JSON.parse(fs.readFileSync('data/_baseline.json', 'utf8'));
+  const mats = JSON.parse(fs.readFileSync('data/materials.json', 'utf8')).materials;
+  const M = id => mats.find(m => m.id === id);
+
+  // Rule 1: printed HEM/HSM rows used first with printed WOC/DOC; Jabro HSM stays out of hemRow
+  assert.equal(hemRow({ label: 'Jabro HSM – JH410 · SMG N1 · JH410 Slotting' }, { series: 'Jabro HSM – JH410' }), false);
+  assert.equal(hemRow({ label: 'Wrought Aluminum Alloy - HEM' }, { series: 'HVAL-5' }), true);
+  assert.equal(hemRow({ label: 'ALLOY STEELS 4140 · HSM' }, { series: 'V-Carb 55' }), true);
+
+  // Live bug fix: 3/4" 3-flute 6061 Cut=HEM picks printed HEM row, not general side-cut row
+  const q6061Unc = hemQuote({ baseline: base, mode: 'mill', kind: 'End mill', sub: 'carbide', coat: 'uncoated', d: 0.75, z: 3, iso: 'N', mat: M('al6061') });
+  assert.equal(q6061Unc.hem, true);
+  assert.equal(q6061Unc.brand, 'YG-1');
+  assert.equal(q6061Unc.hemAe, 0.05);
+  assert.equal(q6061Unc.hemAp, 2);
+  assert.equal(q6061Unc.thinIn, true);
+  assert.equal(Math.round(q6061Unc.rpm), 40747);
+  assert.equal(+q6061Unc.ipm.toFixed(1), 2017.0); // matches YG-1 p.1 printed 2015 IPM (no double thinning)
+
+  // Coated 6061 HEM picks Helical HVAL-5 p.1 (10% printed WOC, no printed numeric DOC, thinning applied)
+  const q6061Coat = hemQuote({ baseline: base, mode: 'mill', kind: 'End mill', sub: 'carbide', coat: 'altin', d: 0.5, z: 4, iso: 'N', mat: M('al6061') });
+  assert.equal(q6061Coat.hem, true);
+  assert.equal(q6061Coat.brand, 'Helical Solutions');
+  assert.equal(q6061Coat.series, 'HVAL-5');
+  assert.equal(q6061Coat.hemAe, 0.1);
+  assert.equal(q6061Coat.hemAp, null);
+  assert.equal(q6061Coat.thinIn, false);
+  assert.equal(Math.round(q6061Coat.rpm), 16044);
+  assert.equal(+q6061Coat.ipm.toFixed(1), 631.1);
+
+  // 4140 annealed & 304 HEM pick Garr Tool TMS / TMR p.304 (2% WOC printed, chip thinning already applied)
+  const q4140 = hemQuote({ baseline: base, mode: 'mill', kind: 'End mill', sub: 'carbide', coat: 'altin', d: 0.5, z: 4, iso: 'P', mat: M('4140-ann') });
+  assert.equal(q4140.hem, true);
+  assert.equal(q4140.brand, 'Garr Tool');
+  assert.equal(q4140.hemAe, 0.02);
+  assert.equal(q4140.thinIn, true);
+  assert.equal(Math.round(q4140.rpm), 1910);
+  assert.equal(+q4140.ipm.toFixed(1), 32.5);
+
+  const q304 = hemQuote({ baseline: base, mode: 'mill', kind: 'End mill', sub: 'carbide', coat: 'altin', d: 0.5, z: 4, iso: 'M', mat: M('ss304') });
+  assert.equal(q304.hem, true);
+  assert.equal(q304.brand, 'Garr Tool');
+  assert.equal(q304.hemAe, 0.02);
+  assert.equal(q304.thinIn, true);
+  assert.equal(Math.round(q304.rpm), 1719);
+  assert.equal(+q304.ipm.toFixed(1), 34.4);
+
+  // Rule 2: no printed HEM row falls back to End mill with DERIVED hemNote; defaults 10% WOC, 2xD DOC
+  const qD2 = hemQuote({ baseline: base, mode: 'mill', kind: 'End mill', sub: 'carbide', coat: 'altin', d: 0.5, z: 4, iso: 'H', mat: M('d2-hard') });
+  assert.equal(!!qD2.hem, false);
+  assert.match(qD2.hemNote, /DERIVED/);
+
+  // Rule 3: WOC-derived chip thinning 1/sqrt(1-(1-2*ae/D)^2) = 1.6667x at 10% WOC
+  assert.ok(Math.abs(thinFactor(0.10 * 0.5, 0.5) - 1 / Math.sqrt(1 - (1 - 0.2) ** 2)) < 1e-9);
+  assert.ok(Math.abs(appliedThin(0.05, 0.5).factor - 5 / 3) < 1e-9);
+  assert.match(thinIncludedNote('Garr Tool'), /Garr Tool.*already include the chip-thinning adjustment/);
+
+  // Rule 4: Max RPM and Max HP caps stay in force on HEM
+  const qCapRpm = hemQuote({ baseline: base, mode: 'mill', kind: 'End mill', sub: 'carbide', coat: 'uncoated', d: 0.75, z: 3, iso: 'N', mat: M('al6061'), maxRpm: 12000 });
+  assert.equal(Math.round(qCapRpm.rpm), 12000);
+  const qCapHp = hemQuote({ baseline: base, mode: 'mill', kind: 'End mill', sub: 'carbide', coat: 'altin', d: 0.5, z: 4, iso: 'N', mat: M('al6061'), maxHp: 5 });
+  assert.ok(qCapHp.ipm < q6061Coat.ipm, 'Max HP cap reduces HEM feed');
+
+  // Known-tool packTool marks printed HEM rows as cut='HEM'; app.js has hemdef DERIVED shop default tag
+  const garr = JSON.parse(fs.readFileSync('data/garr-tool-tms-tmr.json', 'utf8')).tools[0];
+  assert.ok(packTool(garr).rows.every(r => r.cut === 'HEM'), 'Garr TMS rows packed as HEM');
+  const src = fs.readFileSync('app.js', 'utf8');
+  assert.match(src, /hemdef: ' · DERIVED shop default/);
+  console.log('HSM/HEM rules 1-4 tests pass'); }
