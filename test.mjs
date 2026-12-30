@@ -1591,3 +1591,67 @@ console.log('estimate tests ok');
   const hval = JSON.parse(fs.readFileSync('data/helical-solutions-hval-5.json', 'utf8')).tools[0];
   assert.ok(!hval.conditions.some(c => /thin/i.test(c.source?.notes ?? '')), 'Helical HVAL-5 sheet says nothing about chip thinning');
   console.log('HEM follow-up tests pass'); }
+
+{ // WOC rescale safety fix (ME, Dec 29 2026): chip load printed at one WOC is rescaled when the user enters another WOC.
+  const { hemQuote, ballQuote, printedAe } = await import('./fallback.js');
+  const { compute, wocRescale, thinFactor } = await import('./calc.js');
+  const base = JSON.parse(fs.readFileSync('data/_baseline.json', 'utf8'));
+  const mats = JSON.parse(fs.readFileSync('data/materials.json', 'utf8')).materials;
+  const M = id => mats.find(m => m.id === id);
+  const th = x => 1 / Math.sqrt(1 - (1 - 2 * x) ** 2);
+  const close = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, msg + ': ' + a + ' vs ' + b);
+
+  const garr = { baseline: base, mode: 'mill', kind: 'End mill', sub: 'carbide', coat: 'altin', d: 0.5, z: 4, iso: 'P', mat: M('4140-ann') };
+  const g0 = hemQuote(garr);
+  assert.equal(g0.brand, 'Garr Tool'); assert.equal(g0.aePrinted, 0.02); close(g0.fpt, 0.00425, 'Garr printed midpoint');
+  const gqAt = x => hemQuote({ ...garr, ae: x * 0.5, ap: 1, userWoc: true });
+  const g2 = gqAt(0.02), g10 = gqAt(0.10), g25 = gqAt(0.25), g1 = gqAt(0.01);
+  close(g2.ipm, g2.rpm * 4 * 0.00425, 'Garr 2% unchanged');
+  close(g10.ipm, g10.rpm * 4 * 0.00425 * th(0.10) / th(0.02), 'Garr 10%');
+  close(g25.ipm, g25.rpm * 4 * 0.00425 * th(0.25) / th(0.02), 'Garr 25%');
+  assert.equal(+(g10.ipm / (g10.rpm * 4)).toFixed(4), 0.0020);
+  assert.equal(+(g25.ipm / (g25.rpm * 4)).toFixed(4), 0.0014);
+  assert.equal(g25.text, g0.text, 'source line keeps the printed value and page');
+  assert.match(g25.text, /Garr Tool .* p\. 304/);
+  close(g1.ipm, g2.ipm, 'below printed WOC: capped at printed chip load');
+  assert.equal(wocRescale(0.01, 0.02).state, 'capped');
+  close(thinFactor(1, 1), 1, 'full slot');
+  close(wocRescale(1, 0.02).factor, 1 / th(0.02), 'full width uses thin = 1');
+
+  // Known Garr tool path
+  const gt = JSON.parse(fs.readFileSync('data/garr-tool-tms-tmr.json', 'utf8')).tools[0];
+  const gc = gt.conditions.find(c => c.label === '4140, D2, S7');
+  assert.equal(printedAe(gc, gt), 0.02);
+  for (const x of [0.10, 0.25]) {
+    const o = compute({ sfm: 250, d: 0.5, fpt: 0.003, z: 4, ae: x * 0.5, ap: 1, stickout: 0, iso: 'P', thin: false, rescale: wocRescale(x, printedAe(gc, gt)) });
+    close(o.fpt, 0.003 * th(x) / th(0.02), 'known Garr ' + x);
+  }
+
+  // YG-1 ALU-POWER HPC: 5% HEM row at 10%
+  const y = { baseline: base, mode: 'mill', kind: 'End mill', sub: 'carbide', coat: 'uncoated', d: 0.75, z: 3, iso: 'N', mat: M('al6061') };
+  const y5 = hemQuote({ ...y, ae: 0.05 * 0.75, ap: 1.5, userWoc: true }), y10 = hemQuote({ ...y, ae: 0.10 * 0.75, ap: 1.5, userWoc: true });
+  assert.equal(y10.brand, 'YG-1'); assert.equal(y10.aePrinted, 0.05);
+  close(y5.ipm, y5.rpm * 3 * 0.0165, 'YG-1 5%');
+  close(y10.ipm / (y10.rpm * 3), 0.0165 * th(0.10) / th(0.05), 'YG-1 10%');
+
+  // Helical: HEM row has the 10% limit; its Rgh/Fin rows only copy the table into their notes
+  const ht = JSON.parse(fs.readFileSync('data/helical-solutions-hval-5.json', 'utf8')).tools[0];
+  assert.equal(printedAe(ht.conditions.find(c => / - HEM$/.test(c.label)), ht), 0.10);
+  assert.equal(printedAe(ht.conditions.find(c => / - Rgh$/.test(c.label)), ht), null);
+
+  // No-change case: a row with no printed engagement keeps the old thinning
+  const side = { ...garr, ae: 0.25 * 0.5, ap: 0.5 };
+  const s0 = ballQuote(side), s1 = ballQuote({ ...side, userWoc: true });
+  assert.ok(!s0.aePrinted, 'generic 4140 Side row has no printed engagement');
+  close(s1.ipm, s0.ipm, 'no printed engagement');
+  close(s1.ipm / (s1.rpm * 4), s1.fpt * th(0.25), 'old thinning kept');
+  const d2 = { baseline: base, mode: 'mill', kind: 'End mill', sub: 'carbide', coat: 'altin', d: 0.5, z: 4, iso: 'H', mat: M('d2-hard'), ae: 0.125, ap: 1 };
+  // Default WOC (not user-entered) is unchanged
+  close(hemQuote({ ...garr, ae: 0.125, ap: 1 }).ipm, g0.ipm, 'default behavior preserved when WOC is not user-entered');
+
+  const app = fs.readFileSync('app.js', 'utf8');
+  assert.match(app, /const rs0 = aePrinted > 0 && ENG\.ae === 'yours' \? wocRescale/);
+  assert.match(app, /DERIVED: /);
+  assert.match(app, /const kt = curTool\(\), kf = \+\(kt\.flutes/);
+  console.log('WOC rescale tests pass'); }
+
